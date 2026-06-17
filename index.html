@@ -1,0 +1,2615 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PACU Airway Companion</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Custom scrolling and tap highlights tailored for clinical mobile views */
+        -webkit-tap-highlight-color: transparent;
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @keyframes pulse-slow {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+        .animate-pulse-slow {
+            animation: pulse-slow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes bounce-horizontal {
+            0%, 100% { transform: translateX(0); }
+            50% { transform: translateX(-10px); }
+        }
+        .animate-bounce-horizontal {
+            animation: bounce-horizontal 1s infinite;
+        }
+        @keyframes radar-pulse {
+            0% { transform: scale(0.95); opacity: 0.85; }
+            50% { transform: scale(1.1); opacity: 0.4; }
+            100% { transform: scale(0.95); opacity: 0.85; }
+        }
+        .hotspot-pulse {
+            animation: radar-pulse 2s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased h-full flex flex-col overflow-hidden">
+
+    <!-- Secure Authorization Gateway Page (Displays first if unauthorized) -->
+    <div id="loginPage" class="fixed inset-0 bg-slate-950 flex flex-col justify-center items-center px-4 z-[9999] overflow-y-auto">
+        <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6">
+            
+            <!-- Healthcare Clinical Logo Header -->
+            <div class="flex flex-col items-center text-center space-y-3">
+                <div class="bg-rose-600 text-white rounded-full p-4 shadow-lg flex items-center justify-center animate-pulse">
+                    <i class="fa-solid fa-lungs-virus text-3xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-black text-xl tracking-wider text-white">PACU AIRWAY SECURE</h1>
+                    <p class="text-xs text-rose-400 font-bold uppercase tracking-widest mt-1">Clinical Authorization Portal</p>
+                </div>
+            </div>
+
+            <!-- Error Notification Banner (Initially Hidden) -->
+            <div id="loginError" class="hidden bg-rose-500/10 border border-rose-500/30 text-rose-200 text-xs rounded-xl p-3 flex items-start space-x-2.5">
+                <i class="fa-solid fa-triangle-exclamation text-rose-500 text-base mt-0.5 shrink-0 animate-bounce"></i>
+                <div>
+                    <span class="font-bold block">Access Denied</span>
+                    <span>Invalid Clinical Username or Authorization Passcode. Please try again.</span>
+                </div>
+            </div>
+
+            <!-- Authentication Form -->
+            <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
+                <div>
+                    <label for="username" class="block text-xs font-black text-slate-400 uppercase tracking-widest mb-1.5">Login Name</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500">
+                            <i class="fa-solid fa-user"></i>
+                        </span>
+                        <input type="text" id="username" required placeholder="Enter login name (e.g., TMH)" class="w-full bg-slate-950 border border-slate-800 focus:border-rose-550 rounded-xl py-3.5 pl-10 pr-4 text-white text-sm font-medium focus:outline-none focus:ring-1 focus:ring-rose-500 transition-all placeholder-slate-650">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="password" class="block text-xs font-black text-slate-400 uppercase tracking-widest mb-1.5">Password</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500">
+                            <i class="fa-solid fa-lock"></i>
+                        </span>
+                        <input type="password" id="password" required placeholder="Enter passcode" class="w-full bg-slate-950 border border-slate-800 focus:border-rose-550 rounded-xl py-3.5 pl-10 pr-4 text-white text-sm font-medium focus:outline-none focus:ring-1 focus:ring-rose-500 transition-all placeholder-slate-650">
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full bg-rose-600 hover:bg-rose-500 active:scale-95 text-white text-sm font-black py-4 rounded-xl transition-all flex items-center justify-center space-x-2 shadow-lg shadow-rose-600/20 mt-6 cursor-pointer">
+                    <span>Authorize Access</span>
+                    <i class="fa-solid fa-shield-halved text-xs"></i>
+                </button>
+            </form>
+
+            <div class="border-t border-slate-850 pt-4 text-center">
+                <p class="text-[9.5px] text-slate-500 font-bold leading-relaxed uppercase tracking-wider">
+                    Notice: Authorized clinical personnel only. All access logs are monitored under hospital governance regulations.
+                </p>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Application Content Container (Hidden by default until validated) -->
+    <div id="appContent" class="hidden h-full flex flex-col overflow-hidden">
+
+        <!-- Top Sticky Crisis Header -->
+        <header class="bg-rose-600 border-b border-rose-700 px-4 py-3.5 flex items-center justify-between shadow-md shrink-0 z-50">
+            <div class="flex items-center space-x-3.5">
+                <div class="bg-white text-rose-600 rounded-full p-2 shadow-inner flex items-center justify-center">
+                    <i class="fa-solid fa-lungs-virus text-xl animate-pulse"></i>
+                </div>
+                <div>
+                    <h1 class="font-black text-base tracking-wide text-white leading-tight">PACU AIRWAY SECURE</h1>
+                    <p class="text-xs text-rose-100 font-bold uppercase tracking-wider">New-Join Quick Reference</p>
+                </div>
+            </div>
+            <!-- Logout Button -->
+            <button onclick="handleLogout()" class="bg-rose-700 hover:bg-rose-800 text-white text-xs font-black py-1.5 px-3 rounded-lg transition-all flex items-center space-x-1.5 active:scale-95 shadow-sm cursor-pointer">
+                <i class="fa-solid fa-right-from-bracket"></i>
+                <span>Exit Portal</span>
+            </button>
+        </header>
+
+        <!-- Main Content Container -->
+        <main class="flex-1 flex flex-col justify-between p-3.5 space-y-4 overflow-hidden">
+
+            <!-- 1. Airway Equipment Inventory -->
+            <div class="space-y-2 shrink-0">
+                <div class="flex items-center justify-between px-1">
+                    <h2 class="text-xs font-black uppercase tracking-widest text-slate-500 flex items-center space-x-1.5">
+                        <i class="fa-solid fa-boxes-stacked text-slate-400 text-sm"></i>
+                        <span>Airway Equipment Inventory</span>
+                    </h2>
+                    <span class="bg-teal-100 text-teal-800 text-xs px-2 py-0.5 rounded font-bold">3 Units Loaded</span>
+                </div>
+
+                <!-- Highly compressed 3-column row -->
+                <div class="grid grid-cols-3 gap-2">
+                    
+                    <!-- Servo-U Card -->
+                    <div class="bg-white border-2 border-slate-200 rounded-xl p-2 flex flex-col justify-between shadow-sm hover:border-slate-300 transition-colors">
+                        <div class="space-y-1">
+                            <div class="flex items-center justify-between">
+                                <span class="bg-blue-100 text-blue-800 text-[9px] font-black px-1.5 py-0.5 rounded uppercase">Vent</span>
+                                <span class="text-[9px] text-slate-500 font-bold flex items-center"><i class="fa-solid fa-circle text-emerald-500 text-[6px] mr-1"></i> Active</span>
+                            </div>
+                            <h3 class="font-black text-xs text-slate-900 leading-tight">Servo-U</h3>
+                            <div class="text-[8.5px] text-slate-600 font-extrabold leading-none space-y-0.5">
+                                <p class="flex items-center"><i class="fa-solid fa-location-dot text-rose-500 mr-0.5 text-[7px]"></i>T2 PACU</p>
+                                <p class="flex items-center"><i class="fa-solid fa-location-dot text-rose-505 mr-0.5 text-[7px]"></i>T4 PACU</p>
+                                <p class="flex items-center"><i class="fa-solid fa-location-dot text-rose-505 mr-0.5 text-[7px]"></i>T6 PACU</p>
+                            </div>
+                        </div>
+                        
+                        <!-- SVG Visual representation of Maquet Servo-U -->
+                        <div class="my-1 py-1 bg-slate-50 rounded flex items-center justify-center border border-slate-100">
+                            <svg viewBox="0 0 60 70" class="w-10 h-12 text-slate-600">
+                                <rect x="12" y="2" width="36" height="24" rx="2" fill="#1e293b" />
+                                <rect x="14" y="4" width="32" height="20" rx="1" fill="#38bdf8" />
+                                <text x="30" y="14" fill="#ffffff" font-size="5" font-weight="bold" text-anchor="middle">STANDBY</text>
+                                <text x="30" y="20" fill="#f87171" font-size="4" text-anchor="middle">STBY</text>
+                                <rect x="42" y="32" width="10" height="15" rx="1" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.5"/>
+                                <circle cx="47" cy="40" r="2" fill="#0ea5e9" />
+                                <rect x="18" y="26" width="24" height="28" rx="2" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1" />
+                                <rect x="22" y="30" width="16" height="20" rx="1" fill="#475569" />
+                                <circle cx="26" cy="36" r="2" fill="#10b981" />
+                                <circle cx="34" cy="36" r="2" fill="#3b82f6" />
+                                <line x1="12" y1="54" x2="48" y2="54" stroke="#94a3b8" stroke-width="2"/>
+                                <line x1="16" y1="54" x2="14" y2="64" stroke="#475569" stroke-width="2.5"/>
+                                <line x1="44" y1="54" x2="46" y2="64" stroke="#475569" stroke-width="2.5"/>
+                                <circle cx="13" cy="65" r="2.5" fill="#1e293b"/>
+                                <circle cx="47" cy="65" r="2.5" fill="#1e293b"/>
+                            </svg>
+                        </div>
+
+                        <button onclick="openPortal('servouPortal')" class="w-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-[11px] font-bold py-1.5 rounded-lg transition-all flex items-center justify-center space-x-1">
+                            <span>Check</span>
+                            <i class="fa-solid fa-chevron-right text-[9px]"></i>
+                        </button>
+                    </div>
+
+                    <!-- Evita V800 Card -->
+                    <div class="bg-white border-2 border-slate-200 rounded-xl p-2 flex flex-col justify-between shadow-sm hover:border-slate-300 transition-colors">
+                        <div class="space-y-1">
+                            <div class="flex items-center justify-between">
+                                <span class="bg-indigo-100 text-indigo-800 text-[9px] font-black px-1.5 py-0.5 rounded uppercase">Vent</span>
+                                <span class="text-[9px] text-slate-505 font-bold flex items-center"><i class="fa-solid fa-circle text-emerald-505 text-[6px] mr-1"></i> Active</span>
+                            </div>
+                            <h3 class="font-black text-xs text-slate-900 leading-tight">Evita V800</h3>
+                            <div class="text-[8.5px] text-slate-600 font-extrabold leading-none space-y-0.5">
+                                <p class="flex items-center"><i class="fa-solid fa-location-dot text-rose-505 mr-0.5 text-[7px]"></i>T4 PACU</p>
+                                <p class="flex items-center"><i class="fa-solid fa-location-dot text-rose-505 mr-0.5 text-[7px]"></i>T6 PACU</p>
+                                <p class="text-slate-300 select-none text-[8px]">&nbsp;</p>
+                            </div>
+                        </div>
+                        
+                        <!-- SVG Visual representation of Drager Evita V800 -->
+                        <div class="my-1 py-1 bg-slate-50 rounded flex items-center justify-center border border-slate-100">
+                            <svg viewBox="0 0 60 70" class="w-10 h-12 text-slate-600">
+                                <rect x="10" y="2" width="40" height="22" rx="2" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1" />
+                                <rect x="12" y="4" width="31" height="18" rx="1" fill="#334155" />
+                                <circle cx="46" cy="18" r="1.5" fill="#94a3b8" stroke="#64748b" stroke-width="0.5"/>
+                                <path d="M 14 10 L 22 7 L 30 16 L 38 12 L 42 14" fill="none" stroke="#2dd4bf" stroke-width="0.8"/>
+                                <rect x="16" y="24" width="28" height="24" rx="2" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1" />
+                                <rect x="18" y="26" width="24" height="12" fill="#bfdbfe" rx="1"/>
+                                <circle cx="24" cy="32" r="3" fill="#ffffff" stroke="#94a3b8" />
+                                <circle cx="36" cy="32" r="3" fill="#ffffff" stroke="#94a3b8" />
+                                <rect x="16" y="48" width="28" height="6" fill="#e2e8f0" stroke="#cbd5e1"/>
+                                <line x1="14" y1="54" x2="46" y2="54" stroke="#94a3b8" stroke-width="2"/>
+                                <circle cx="16" cy="59" r="3" fill="#1e293b"/>
+                                <circle cx="44" cy="59" r="3" fill="#1e293b"/>
+                                <path d="M 44 26 Q 54 26 50 48" fill="none" stroke="#64748b" stroke-width="1.5"/>
+                                <path d="M 50 48 L 48 58" fill="none" stroke="#2563eb" stroke-width="1" />
+                            </svg>
+                        </div>
+
+                        <button onclick="openPortal('evitaPortal')" class="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-[11px] font-bold py-1.5 rounded-lg transition-all flex items-center justify-center space-x-1">
+                            <span>Check</span>
+                            <i class="fa-solid fa-chevron-right text-[9px]"></i>
+                        </button>
+                    </div>
+
+                    <!-- Optiflow Card -->
+                    <div class="bg-white border-2 border-slate-200 rounded-xl p-2 flex flex-col justify-between shadow-sm hover:border-slate-300 transition-colors">
+                        <div class="space-y-1">
+                            <div class="flex items-center justify-between">
+                                <span class="bg-emerald-100 text-emerald-800 text-[9px] font-black px-1.5 py-0.5 rounded uppercase">HFNC</span>
+                                <span class="text-[9px] text-slate-500 font-bold flex items-center"><i class="fa-solid fa-circle text-emerald-500 text-[6px] mr-1"></i> Standby</span>
+                            </div>
+                            <h3 class="font-black text-xs text-slate-900 leading-tight">Optiflow</h3>
+                            <div class="text-[8px] text-slate-600 font-extrabold leading-none space-y-1">
+                                <p class="flex items-start"><i class="fa-solid fa-location-dot text-rose-500 mr-0.5 text-[7px] mt-0.5"></i><span>T6 Th8 Bay</span></p>
+                                <p class="flex items-start"><i class="fa-solid fa-location-dot text-rose-500 mr-0.5 text-[7px] mt-0.5"></i><span>T6 Th1 Bay</span></p>
+                                <p class="flex items-start"><i class="fa-solid fa-location-dot text-rose-500 mr-0.5 text-[7px] mt-0.5"></i><span>T4 Th4 Bay</span></p>
+                            </div>
+                        </div>
+                        
+                        <!-- SVG Visual representation of Fisher & Paykel Optiflow -->
+                        <div class="my-1 py-1 bg-slate-50 rounded flex items-center justify-center border border-slate-100">
+                            <svg viewBox="0 0 60 70" class="w-10 h-12 text-slate-600">
+                                <line x1="30" y1="2" x2="30" y2="60" stroke="#94a3b8" stroke-width="1.5" />
+                                <path d="M 24 4 L 30 2 L 36 4" fill="none" stroke="#94a3b8" stroke-width="1.5"/>
+                                <rect x="34" y="6" width="10" height="18" rx="2" fill="#e0f2fe" opacity="0.9" stroke="#0ea5e9" stroke-width="0.7"/>
+                                <text x="39" y="15" fill="#0369a1" font-size="4" font-weight="black" text-anchor="middle">H2O</text>
+                                <rect x="22" y="32" width="16" height="12" rx="1.5" fill="#334155" stroke="#1e293b" stroke-width="0.5"/>
+                                <rect x="25" y="35" width="10" height="6" fill="#0f172a" rx="0.5"/>
+                                <text x="30" y="39" fill="#2dd4bf" font-size="4.5" text-anchor="middle">37°</text>
+                                <path d="M 22 38 Q 4 38 12 50 T 24 50" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-linecap="round"/>
+                                <path d="M 12 50 Q 8 50 14 58" fill="none" stroke="#64748b" stroke-width="0.8"/>
+                                <rect x="14" y="58" width="5" height="3" fill="#cbd5e1" rx="0.5"/>
+                                <line x1="18" y1="60" x2="42" y2="60" stroke="#475569" stroke-width="2"/>
+                                <circle cx="20" cy="64" r="2.5" fill="#1e293b"/>
+                                <circle cx="40" cy="64" r="2.5" fill="#1e293b"/>
+                            </svg>
+                        </div>
+
+                        <button onclick="openPortal('optiflowPortal')" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-[11px] font-bold py-1.5 rounded-lg transition-all flex items-center justify-center space-x-1">
+                            <span>Setup</span>
+                            <i class="fa-solid fa-circle-chevron-right text-[9px]"></i>
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- 2. Portals Grid -->
+            <div class="flex-1 flex flex-col justify-end space-y-3 shrink-0">
+                <h2 class="text-xs font-black uppercase tracking-widest text-slate-500 px-1">
+                    <i class="fa-solid fa-directions text-slate-400 mr-1.5 text-sm"></i>Clinical Portals
+                </h2>
+
+                <div class="grid grid-cols-2 gap-3.5">
+                    <button onclick="openPortal('escalationPortal')" class="flex flex-col items-start p-4 bg-teal-50 hover:bg-teal-100/60 border-2 border-teal-200 rounded-2xl text-left transition-all active:scale-95 shadow-sm group cursor-pointer">
+                        <div class="bg-teal-500/10 group-hover:bg-teal-500/20 text-teal-600 p-3 rounded-2xl mb-2.5 transition-colors">
+                            <i class="fa-solid fa-chart-line text-3xl"></i>
+                        </div>
+                        <span class="text-[10px] font-black text-teal-700 uppercase tracking-wider">Simple to Secure</span>
+                        <span class="text-sm font-black text-slate-900 leading-tight">Airway Pathway</span>
+                        <!-- Applied precise clinical sequence here -->
+                        <span class="text-[10px] text-slate-600 mt-1 leading-tight font-bold text-teal-800">
+                            NC → Face Mask/ Venturi → NRB → HFNC → Ambu/Mapleson
+                        </span>
+                    </button>
+
+                    <button onclick="openPortal('intubationPortal')" class="flex flex-col items-start p-4 bg-rose-50 hover:bg-rose-100/60 border-2 border-rose-200 rounded-2xl text-left transition-all active:scale-95 shadow-sm group cursor-pointer">
+                        <div class="bg-rose-500/10 group-hover:bg-rose-500/20 text-rose-600 p-3 rounded-2xl mb-2.5 transition-colors">
+                            <i class="fa-solid fa-triangle-exclamation text-3xl"></i>
+                        </div>
+                        <span class="text-[10px] font-black text-rose-700 uppercase tracking-wider">Emergency</span>
+                        <span class="text-sm font-black text-slate-900 leading-tight">Intubation Kit</span>
+                        <span class="text-[10px] text-slate-500 mt-1 leading-tight">Tray layout, ETT Sizing &amp; SOAP ME Checklist</span>
+                    </button>
+
+                    <button onclick="openPortal('difficultAirwayPortal')" class="flex flex-col items-start p-4 bg-amber-50 hover:bg-amber-100/60 border-2 border-amber-200 rounded-2xl text-left transition-all active:scale-95 shadow-sm group col-span-2 cursor-pointer">
+                        <div class="flex items-center justify-between w-full">
+                            <div class="flex items-center space-x-4">
+                                <div class="bg-amber-500/10 group-hover:bg-amber-500/20 text-amber-600 p-3 rounded-2xl transition-colors">
+                                    <i class="fa-solid fa-person-falling-burst text-3xl"></i>
+                                </div>
+                                <div>
+                                    <span class="text-[10px] font-black text-amber-700 uppercase tracking-wider">Critical Protocol</span>
+                                    <h3 class="text-sm font-black text-slate-900 leading-tight">ASA Difficult Airway Pathway</h3>
+                                    <p class="text-[10px] text-slate-500 leading-none mt-1">Structured Plans A, B, C, D Algorithm</p>
+                                </div>
+                            </div>
+                            <i class="fa-solid fa-chevron-right text-slate-400 text-lg mr-1 group-hover:translate-x-0.5 transition-transform"></i>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- Bottom Status Bar -->
+        <footer class="bg-white border-t border-slate-200 px-4 py-3 text-center text-[11px] text-slate-400 font-bold shrink-0 z-40">
+            Clinical Interface • Always Verify Target Patient Settings At Bedside
+        </footer>
+
+    </div> <!-- End App Content Wrapper -->
+
+
+    <!-- Portal 1: Airway Escalation Pathway Modal -->
+    <div id="escalationPortal" class="fixed inset-0 bg-slate-50 z-50 transform translate-y-full transition-transform duration-300 overflow-y-auto no-scrollbar hidden">
+        <div class="sticky top-0 bg-white border-b border-slate-200 px-4 py-4 flex items-center justify-between z-10 shadow-sm">
+            <div class="flex items-center space-x-2.5">
+                <div class="bg-teal-500/10 text-teal-600 p-2.5 rounded-xl">
+                    <i class="fa-solid fa-chart-line text-lg"></i>
+                </div>
+                <div>
+                    <h3 class="font-black text-base text-slate-900">Airway Escalation Pathway</h3>
+                    <p class="text-[10px] text-teal-600 font-bold uppercase tracking-wider">Sequential PACU Intervention</p>
+                </div>
+            </div>
+            <button onclick="closePortal('escalationPortal')" class="bg-slate-100 hover:bg-slate-200 text-slate-600 p-2.5 rounded-full transition-all cursor-pointer">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <div class="p-4 space-y-4 overflow-y-auto max-h-[calc(100vh-80px)]">
+            <!-- Alert Warning -->
+            <div class="bg-teal-50 border-2 border-teal-200 rounded-2xl p-3.5 flex items-start space-x-3">
+                <i class="fa-solid fa-circle-info text-teal-600 text-lg mt-0.5"></i>
+                <p class="text-sm text-teal-800 leading-relaxed font-bold">
+                    Always titrate oxygen based on targeted SpO₂ (usually ≥ 94%, or 88-92% for known CO₂ retainers) and sedation scores. Plan next steps proactively and inform Anaesthetist.
+                </p>
+            </div>
+
+            <!-- Escalation Steps Timeline -->
+            <div class="relative pl-7 border-l-2 border-dashed border-teal-400/40 space-y-6 mt-4 ml-3.5">
+                
+                <!-- Step 1 -->
+                <div class="relative">
+                    <div class="absolute -left-[38px] top-0.5 bg-teal-500 text-white w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs shadow-md">1</div>
+                    <div class="bg-white border-2 border-slate-200 rounded-xl p-3.5 shadow-sm">
+                        <div class="flex justify-between items-start">
+                            <h4 class="font-black text-sm text-slate-900">Nasal Cannula (NC)</h4>
+                            <span class="bg-slate-100 text-teal-700 text-xs font-black px-2 py-0.5 rounded">Low Flow</span>
+                        </div>
+                        <ul class="text-sm text-slate-600 mt-2 space-y-1.5 list-disc list-inside">
+                            <li><strong class="text-slate-800">Flow Rate:</strong> 1 – 6 L/min</li>
+                            <li><strong class="text-slate-800">FiO₂:</strong> ~24% – 44% (increases ~4% per L/min)</li>
+                            <li><strong class="text-slate-800">Indication:</strong> Awake/arousable patient.</li>
+                            <li class="text-rose-600 font-extrabold flex items-center space-x-1.5 mt-1.5 text-xs bg-rose-50 p-2 rounded-lg border border-rose-100">
+                                <i class="fa-solid fa-triangle-exclamation animate-pulse"></i>
+                                <span>Observation time: 5 mins; if no improvement, escalate immediately and inform anaesthetist.</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Step 2: Either Simple Face Mask OR Venturi Mask -->
+                <div class="relative">
+                    <div class="absolute -left-[38px] top-0.5 bg-teal-500 text-white w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs shadow-md">2</div>
+                    
+                    <div class="flex flex-col space-y-2 mb-3 bg-slate-100 border border-slate-200 p-2.5 rounded-xl text-center text-xs font-black text-teal-800 uppercase tracking-wide">
+                        Either Simple Face Mask OR Venturi Mask can be used as Step 2
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        <!-- Simple Face Mask Card -->
+                        <div class="bg-white border-2 border-slate-200 rounded-2xl p-3.5 shadow-md flex flex-col justify-between">
+                            <div>
+                                <div class="flex justify-between items-start">
+                                    <h4 class="font-black text-sm text-slate-900">Simple Face Mask</h4>
+                                    <span class="bg-slate-100 text-teal-700 text-xs font-black px-2 py-0.5 rounded">Moderate Flow</span>
+                                </div>
+                                <ul class="text-sm text-slate-600 mt-2.5 space-y-1.5 list-disc list-inside">
+                                    <li><strong class="text-slate-800">Flow Rate:</strong> 5 - 10 L/min</li>
+                                    <li><strong class="text-slate-800">FiO₂:</strong> ~40% – 60%</li>
+                                    <li><strong class="text-slate-800">Indication:</strong> Mouth breathers or nasal blockages.</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <!-- Venturi Mask Card -->
+                        <div class="bg-white border-2 border-slate-200 rounded-2xl p-3.5 shadow-md flex flex-col justify-between">
+                            <div>
+                                <div class="flex justify-between items-start">
+                                    <h4 class="font-black text-sm text-slate-900">Venturi Mask (Fixed Performance)</h4>
+                                    <span class="bg-teal-50 text-teal-700 text-xs font-black px-2 py-0.5 rounded">Precise FiO₂</span>
+                                </div>
+                                <ul class="text-sm text-slate-600 mt-2.5 space-y-1.5 list-disc list-inside">
+                                    <li><strong class="text-slate-800">Flow Rate:</strong> Entrainment setting dependent (2 - 15 L/min)</li>
+                                    <li><strong class="text-slate-800">FiO₂:</strong> 24% - 50%</li>
+                                    <li><strong class="text-slate-800">Indication:</strong> Ideal for COPD patients requiring accurate O₂ limits.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 3: Non-Rebreather Mask (NRB) -->
+                <div class="relative">
+                    <div class="absolute -left-[38px] top-0.5 bg-teal-500 text-white w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs shadow-md">3</div>
+                    <div class="bg-white border-2 border-slate-200 rounded-xl p-3.5 shadow-sm">
+                        <div class="flex justify-between items-start">
+                            <h4 class="font-black text-sm text-slate-900">Non-Rebreather Mask (NRB)</h4>
+                            <span class="bg-rose-50 text-rose-700 text-xs font-black px-2 py-0.5 rounded">High FiO₂</span>
+                        </div>
+                        <ul class="text-sm text-slate-600 mt-2 space-y-1.5 list-disc list-inside">
+                            <li><strong class="text-slate-800">Flow Rate:</strong> 12 – 15 L/min (Keep bag fully inflated)</li>
+                            <li><strong class="text-slate-800">FiO₂:</strong> ~80% – 90%</li>
+                            <li><strong class="text-slate-800">Indication:</strong> Acute respiratory emergency.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Step 4: High-Flow Nasal Cannula (Optiflow) -->
+                <div class="relative">
+                    <!-- Vertical Standby / On Request timeline marker -->
+                    <div class="absolute -left-[38px] top-0.5 bg-teal-600 text-white w-7 py-2.5 rounded-lg flex items-center justify-center font-black text-[7px] uppercase tracking-tight shadow-md text-center" style="writing-mode: vertical-rl; text-orientation: mixed; height: 112px;">
+                        Standby / On Request
+                    </div>
+                    <div class="bg-white border-2 border-slate-200 rounded-xl p-3.5 shadow-sm">
+                        <div class="flex justify-between items-start">
+                            <h4 class="font-black text-sm text-slate-900">High-Flow Nasal Cannula (Optiflow)</h4>
+                            <div class="flex flex-col items-end space-y-1 shrink-0">
+                                <span class="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2 py-0.5 rounded">HFNC Support</span>
+                                <span class="bg-teal-100 text-teal-800 text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider">Heated &amp; Humidified</span>
+                            </div>
+                        </div>
+                        <ul class="text-sm text-slate-600 mt-2 space-y-1.5 list-disc list-inside">
+                            <li><strong class="text-slate-800">Flow Rate:</strong> Up to 70 L/min</li>
+                            <li><strong class="text-slate-800">FiO₂:</strong> 21% - 100% titration</li>
+                            <li><strong class="text-slate-800">Indication:</strong> Clearance of CO₂, provides PEEP support.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Step 5 (Now Labeled 4 in timeline): Emergency Squeeze Ventilation -->
+                <div class="relative">
+                    <div class="absolute -left-[38px] top-0.5 bg-rose-500 text-white w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs shadow-md">4</div>
+                    
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                            <!-- Ambu Bag Card -->
+                            <div class="bg-white border-2 border-rose-300 rounded-2xl p-4 shadow-md flex flex-col justify-between">
+                                <div class="flex flex-col space-y-3">
+                                    <div class="flex items-center justify-between pb-2 border-b border-rose-100">
+                                        <h4 class="font-black text-base text-rose-600 leading-tight">Ambu Bag (BVM)</h4>
+                                        <span class="bg-rose-100 text-rose-800 text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider shadow-sm">for nurse</span>
+                                    </div>
+                                    <div class="bg-rose-600/10 border border-rose-300 text-rose-900 rounded-lg p-2.5 text-center text-xs font-black uppercase tracking-wider flex items-center justify-center space-x-1 shadow-inner">
+                                        <i class="fa-solid fa-triangle-exclamation mr-1 animate-ping"></i>
+                                        <span>Patient Unconscious / Apneic</span>
+                                    </div>
+                                    <ul class="text-xs text-slate-600 mt-1 space-y-1.5 list-disc list-inside leading-relaxed">
+                                        <li><strong class="text-slate-800">Flow Rate:</strong> Flush O₂ (15 L/min +)</li>
+                                        <li><strong class="text-slate-800">FiO₂:</strong> ~100%</li>
+                                        <li><strong class="text-slate-800">Technique:</strong> E-C clamp. Insert oral airway/nasal airway. Prepare for intubation.</li>
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <!-- Mapleson C Circuit Bubble -->
+                            <div class="bg-rose-50 border-2 border-rose-400 rounded-2xl p-4 shadow-md relative overflow-hidden flex flex-col justify-between">
+                                <div class="absolute -right-3 -top-3 text-rose-600/10 text-5xl font-extrabold">
+                                    <i class="fa-solid fa-bed-pulse"></i>
+                                </div>
+                                <div class="flex flex-col space-y-3">
+                                    <div class="flex items-center justify-between pb-2 border-b border-rose-200">
+                                        <h4 class="font-black text-base text-rose-800 leading-tight">Mapleson C Circuit</h4>
+                                        <span class="bg-rose-600 text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider shadow-md animate-pulse">Anaesthetist Only</span>
+                                    </div>
+                                    <div class="bg-rose-600/15 border border-rose-300 text-rose-900 rounded-lg p-2.5 text-center text-xs font-black uppercase tracking-wider flex items-center justify-center space-x-1 shadow-inner">
+                                        <i class="fa-solid fa-triangle-exclamation mr-1 animate-ping"></i>
+                                        <span>Mapleson / Squeeze Bag</span>
+                                    </div>
+                                    <ul class="text-xs text-slate-900 mt-1 space-y-1.5 list-disc list-inside leading-relaxed">
+                                        <li><strong class="text-rose-900">Flow Rate:</strong> 15 L/min (High Flow Flush O₂)</li>
+                                        <li><strong class="text-rose-900">Benefit:</strong> Extreme sensitivity to manual reservoir bag squeezing.</li>
+                                        <li><strong class="text-rose-905">Clinical Use:</strong> Provide APL valve and ideal for unconscious, non-breathing, or paralyzed patients.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Direct Prep Intubation Link Card -->
+                        <div onclick="goToEmergencyIntubation()" class="bg-rose-600 hover:bg-rose-700 active:scale-[0.98] cursor-pointer text-white p-4 rounded-2xl shadow-lg border-2 border-rose-700 flex items-center justify-between transition-all">
+                            <div class="flex items-center space-x-3.5">
+                                <div class="bg-white/20 p-2.5 rounded-xl">
+                                    <i class="fa-solid fa-user-doctor text-xl"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-black text-sm uppercase tracking-wide">Prepare Bedside Intubation Now</h4>
+                                    <p class="text-[11px] text-rose-100 font-semibold leading-none mt-1">Click to view ETT &amp; Blade Sizing / SOAP ME Checklist</p>
+                                </div>
+                            </div>
+                            <i class="fa-solid fa-arrow-right text-lg animate-pulse mr-1"></i>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Portal 2: Emergency Intubation -->
+    <div id="intubationPortal" class="fixed inset-0 bg-slate-50 z-50 transform translate-y-full transition-transform duration-300 overflow-y-auto no-scrollbar hidden">
+        <div class="sticky top-0 bg-white border-b border-slate-200 px-4 py-4 flex items-center justify-between z-10 shadow-sm">
+            <div class="flex items-center space-x-2.5">
+                <div class="bg-rose-100 text-rose-600 p-2.5 rounded-xl">
+                    <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                </div>
+                <div>
+                    <h3 class="font-black text-base text-slate-900">Emergency Intubation</h3>
+                    <p class="text-[10px] text-rose-600 font-bold uppercase tracking-wider">Visual Setup &amp; Standard Sizes</p>
+                </div>
+            </div>
+            <button onclick="closePortal('intubationPortal')" class="bg-slate-100 hover:bg-slate-200 text-slate-600 p-2.5 rounded-full transition-all cursor-pointer">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <div class="p-4 space-y-4">
+            
+            <!-- Quick Toggle Tabs -->
+            <div class="flex bg-slate-200/60 border border-slate-300/40 p-1 rounded-xl">
+                <button onclick="switchIntubTab('visual')" id="tabBtn-visual" class="flex-1 py-2.5 text-sm font-black rounded-lg text-center bg-rose-600 text-white transition-all shadow-sm cursor-pointer">
+                    Visual Kit &amp; Sizing
+                </button>
+                <button onclick="switchIntubTab('checklist')" id="tabBtn-checklist" class="flex-1 py-2.5 text-sm font-black rounded-lg text-center text-slate-600 hover:text-slate-900 transition-all cursor-pointer">
+                    SOAP ME Checklist
+                </button>
+            </div>
+
+            <!-- Tab: Visual Equipment -->
+            <div id="intubTab-visual" class="space-y-4">
+                
+                <!-- Gender-Based Standard Sizing Grid -->
+                <div class="grid grid-cols-2 gap-3.5">
+                    <div class="bg-white border-2 border-pink-200 rounded-2xl p-4 relative overflow-hidden shadow-sm">
+                        <div class="absolute -right-2 -bottom-2 text-pink-500/5 text-6xl font-extrabold"><i class="fa-solid fa-venus"></i></div>
+                        <span class="text-[10px] text-pink-600 uppercase font-black tracking-widest">Female Patient</span>
+                        <div class="mt-2 space-y-1.5">
+                            <p class="text-[11px] text-slate-400 font-bold uppercase">Blade Size:</p>
+                            <p class="text-sm font-extrabold text-slate-800">Mac 3 Laryngoscope</p>
+                            <p class="text-[11px] text-slate-400 font-bold uppercase mt-2">ETT Tube Size:</p>
+                            <p class="text-xl font-black text-pink-600"># 7.0 <span class="text-xs font-bold text-slate-400">ID</span></p>
+                            <p class="text-xs text-slate-500">Lip Line Depth: ~20-21 cm</p>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white border-2 border-blue-200 rounded-2xl p-4 relative overflow-hidden shadow-sm">
+                        <div class="absolute -right-2 -bottom-2 text-blue-500/5 text-6xl font-extrabold"><i class="fa-solid fa-mars"></i></div>
+                        <span class="text-[10px] text-blue-600 uppercase font-black tracking-widest">Male Patient</span>
+                        <div class="mt-2 space-y-1.5">
+                            <p class="text-[11px] text-slate-400 font-bold uppercase">Blade Size:</p>
+                            <p class="text-sm font-extrabold text-slate-800">Mac 4 Laryngoscope</p>
+                            <p class="text-[11px] text-slate-400 font-bold uppercase mt-2">ETT Tube Size:</p>
+                            <p class="text-xl font-black text-blue-600"># 8.0 <span class="text-xs font-bold text-slate-400">ID</span></p>
+                            <p class="text-xs text-slate-500">Lip Line Depth: ~22-23 cm</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Interactive High-End Equipment Schematic Blueprint -->
+                <div class="bg-white border-2 border-slate-200 rounded-2xl p-4 shadow-sm">
+                    <h4 class="text-xs font-black uppercase tracking-wider text-slate-500 mb-3 flex items-center space-x-2">
+                        <i class="fa-solid fa-circle-info text-rose-500 text-sm"></i>
+                        <span>Click components on the tray to inspect details</span>
+                    </h4>
+
+                    <!-- Visual Workspace containing absolute responsive hotspots over High-Definition SVG Tray Layout -->
+                    <div class="relative bg-slate-100 border border-slate-300 rounded-2xl overflow-hidden shadow-inner flex flex-col items-center">
+                        <div class="relative w-full max-w-2xl">
+                            <!-- Beautiful Vector Inline SVG illustrating the Emergency Intubation Tray -->
+                            <svg viewBox="0 0 800 600" class="w-full h-auto block select-none bg-slate-900" xmlns="http://www.w3.org/2000/svg">
+                                <defs>
+                                    <linearGradient id="trayMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" stop-color="#1e293b"/>
+                                        <stop offset="50%" stop-color="#334155"/>
+                                        <stop offset="100%" stop-color="#0f172a"/>
+                                    </linearGradient>
+                                    <linearGradient id="instrumentMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" stop-color="#f1f5f9"/>
+                                        <stop offset="50%" stop-color="#94a3b8"/>
+                                        <stop offset="100%" stop-color="#475569"/>
+                                    </linearGradient>
+                                    <linearGradient id="jellyTube" x1="0%" y1="0%" x2="100%" y2="0%">
+                                        <stop offset="0%" stop-color="#ffffff"/>
+                                        <stop offset="50%" stop-color="#e0f2fe"/>
+                                        <stop offset="100%" stop-color="#bae6fd"/>
+                                    </linearGradient>
+                                </defs>
+                                
+                                <!-- Surgical Steel Tray Backplate -->
+                                <rect x="10" y="10" width="780" height="580" rx="18" fill="url(#trayMetal)" stroke="#475569" stroke-width="4"/>
+                                <!-- Blue Sterile Drape Sheet Inside -->
+                                <rect x="25" y="25" width="750" height="550" rx="12" fill="#38bdf8" fill-opacity="0.2" stroke="#0284c7" stroke-width="1.5" stroke-dasharray="4 4"/>
+                                
+                                <!-- Tray Compartments dividers -->
+                                <line x1="280" y1="25" x2="280" y2="575" stroke="#475569" stroke-width="2" stroke-dasharray="4 4"/>
+                                <line x1="280" y1="220" x2="775" y2="220" stroke="#475569" stroke-width="2" stroke-dasharray="4 4"/>
+                                
+                                <!-- 1. Video Laryngoscope (VL) Drawing -->
+                                <g id="graphic-vl">
+                                    <rect x="80" y="60" width="80" height="60" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+                                    <rect x="85" y="65" width="70" height="50" rx="4" fill="#020617"/>
+                                    <path d="M 120 75 Q 120 105 105 105 Q 120 105 120 75" fill="none" stroke="#fecdd3" stroke-width="3.5" opacity="0.8"/>
+                                    <path d="M 120 75 Q 120 105 135 105 Q 120 105 120 75" fill="none" stroke="#fecdd3" stroke-width="3.5" opacity="0.8"/>
+                                    <ellipse cx="120" cy="85" rx="5" ry="8" fill="#e11d48" opacity="0.6"/>
+                                    <text x="120" y="110" fill="#2dd4bf" font-size="6.5" font-family="sans-serif" font-weight="bold" text-anchor="middle">VL SCREEN</text>
+                                    
+                                    <path d="M 140 115 C 145 135, 175 140, 200 130 C 215 120, 220 110, 225 95" fill="none" stroke="url(#instrumentMetal)" stroke-width="10" stroke-linecap="round"/>
+                                    <path d="M 215 105 L 225 95" stroke="#facc15" stroke-width="11" stroke-linecap="round"/>
+                                    <circle cx="225" cy="95" r="3" fill="#ffffff"/>
+                                </g>
+
+                                <!-- 2. Direct Laryngoscope (DL) Drawing -->
+                                <g id="graphic-dl">
+                                    <rect x="530" y="70" width="22" height="75" rx="3" fill="url(#instrumentMetal)" stroke="#334155" stroke-width="1.5" transform="rotate(-30 530 70)"/>
+                                    <line x1="545" y1="75" x2="583" y2="53" stroke="#475569" stroke-width="1" stroke-dasharray="2 2"/>
+                                    <line x1="550" y1="83" x2="588" y2="61" stroke="#475569" stroke-width="1" stroke-dasharray="2 2"/>
+                                    <path d="M 585 45 C 610 40, 660 55, 680 85 C 685 92, 690 92, 695 90" fill="none" stroke="url(#instrumentMetal)" stroke-width="13" stroke-linecap="round"/>
+                                    <circle cx="678" cy="80" r="2.5" fill="#fef08a" />
+                                    <path d="M 678 80 L 715 95 L 705 115 Z" fill="#fef08a" fill-opacity="0.15"/>
+                                </g>
+
+                                <!-- 3. ETT with Stylet Drawing -->
+                                <g id="graphic-ett">
+                                    <path d="M 290 258 C 340 258, 440 248, 510 242" fill="none" stroke="#bae6fd" stroke-width="12" stroke-opacity="0.6" stroke-linecap="round"/>
+                                    <path d="M 290 258 C 340 258, 440 248, 510 242" fill="none" stroke="#0284c7" stroke-width="1.5" stroke-opacity="0.7"/>
+                                    <path d="M 320 252 L 320 264 M 350 252 L 350 264 M 380 250 L 380 262 M 410 248 L 410 260 M 440 246 L 440 258 M 470 244 L 470 256" stroke="#0284c7" stroke-width="1" opacity="0.6"/>
+                                    <rect x="278" y="250" width="14" height="16" rx="2" fill="#0284c7" stroke="#0369a1" />
+                                    <rect x="272" y="253" width="6" height="10" rx="1" fill="#38bdf8" />
+                                    <path d="M 285 258 C 340 258, 440 248, 495 244" fill="none" stroke="#b45309" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+                                    <circle cx="282" cy="244" r="5" fill="none" stroke="#b45309" stroke-width="2"/>
+                                    <ellipse cx="495" cy="244" rx="14" ry="10" fill="#e0f2fe" fill-opacity="0.4" stroke="#38bdf8" stroke-width="1" transform="rotate(-5 495 244)"/>
+                                    <path d="M 480 245 C 470 270, 440 280, 410 275" fill="none" stroke="#0284c7" stroke-width="1.5" stroke-linecap="round"/>
+                                    <ellipse cx="405" cy="275" rx="6" ry="4" fill="#38bdf8" stroke="#0284c7" stroke-width="1"/>
+                                </g>
+
+                                <!-- 4. KY Jelly Lubricant Drawing -->
+                                <g id="graphic-ky">
+                                    <path d="M 378 310 L 422 310 L 416 410 L 384 410 Z" fill="url(#jellyTube)" stroke="#0284c7" stroke-width="1.5"/>
+                                    <rect x="388" y="410" width="24" height="12" rx="2" fill="#0369a1" stroke="#1d4ed8"/>
+                                    <rect x="392" y="422" width="16" height="6" fill="#1e293b"/>
+                                    <rect x="384" y="330" width="32" height="40" fill="#0ea5e9" rx="2" opacity="0.8"/>
+                                    <text x="400" y="355" fill="#ffffff" font-size="12" font-family="sans-serif" font-weight="950" text-anchor="middle">K-Y</text>
+                                    <text x="400" y="390" fill="#0369a1" font-size="6.5" font-family="sans-serif" font-weight="black" text-anchor="middle">LUBRICANT</text>
+                                </g>
+
+                                <!-- 5. Suction Tubing & Yankauer Drawing -->
+                                <g id="graphic-suction">
+                                    <ellipse cx="540" cy="380" rx="45" ry="35" fill="none" stroke="#bae6fd" stroke-width="8" stroke-opacity="0.45"/>
+                                    <ellipse cx="545" cy="385" rx="40" ry="30" fill="none" stroke="#bae6fd" stroke-width="8" stroke-opacity="0.45"/>
+                                    <path d="M 480 340 L 525 385 C 530 390, 550 400, 565 395 C 575 390, 580 375, 595 370" fill="none" stroke="url(#instrumentMetal)" stroke-width="6" stroke-linecap="round"/>
+                                    <circle cx="595" cy="370" r="4.5" fill="#e2e8f0" stroke="#64748b" stroke-width="1"/>
+                                </g>
+
+                                <!-- 6. Face Mask Cushion Drawing -->
+                                <g id="graphic-mask">
+                                    <ellipse cx="590" cy="375" rx="35" ry="42" fill="#cbd5e1" fill-opacity="0.25" stroke="#94a3b8" stroke-width="3" stroke-opacity="0.6"/>
+                                    <ellipse cx="590" cy="375" rx="20" ry="26" fill="#e2e8f0" fill-opacity="0.3" stroke="#cbd5e1" stroke-width="1.5"/>
+                                    <circle cx="590" cy="375" r="10" fill="#10b981" fill-opacity="0.8" stroke="#059669" stroke-width="1.5"/>
+                                    <circle cx="590" cy="375" r="6" fill="#ffffff" stroke="#94a3b8" />
+                                </g>
+
+                                <!-- 7. Introducer Bougie Drawing -->
+                                <g id="graphic-bougie">
+                                    <path d="M 410 462 L 720 462" stroke="#10b981" stroke-width="4.5" stroke-linecap="round"/>
+                                    <path d="M 410 462 L 402 453" stroke="#10b981" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                    <line x1="480" y1="460" x2="480" y2="464" stroke="#047857" stroke-width="1.5"/>
+                                    <line x1="540" y1="460" x2="540" y2="464" stroke="#047857" stroke-width="1.5"/>
+                                    <line x1="600" y1="460" x2="600" y2="464" stroke="#047857" stroke-width="1.5"/>
+                                    <line x1="660" y1="460" x2="660" y2="464" stroke="#047857" stroke-width="1.5"/>
+                                </g>
+                            </svg>
+                            
+                            <!-- Glowing radar hotspots overlaying physical equipment -->
+                            
+                            <!-- Video Laryngoscope (VL) Top Left -->
+                            <div onclick="showEquipDetails('Video Laryngoscope (VL)', 'Electronic Video Laryngoscope with integrated digital monitor. Green indicator checks validated (Passed Safety T6 check). Allows indirect view of vocal cords on a camera feed.')" 
+                                 class="absolute cursor-pointer border-2 border-dashed border-sky-500 bg-sky-500/10 hover:bg-sky-500/30 rounded-xl transition-all duration-200" 
+                                 style="top: 10%; left: 10%; width: 23%; height: 18%;">
+                                <span class="absolute -top-3 -left-3 flex h-4 w-4">
+                                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+                                    <span class="relative inline-flex rounded-full h-4 w-4 bg-sky-500 border border-white"></span>
+                                </span>
+                            </div>
+
+                            <!-- Direct Laryngoscope (DL handle and blade) Top Center-Right -->
+                            <div onclick="showEquipDetails('Direct Laryngoscope (DL)', 'Direct Laryngoscopy (DL) steel handle with detachable Mac blades. Ensure battery contacts are tight and the light shines bright and white. Always have a spare handle on the bottom deck.')" 
+                                 class="absolute cursor-pointer border-2 border-dashed border-rose-500 bg-rose-500/10 hover:bg-rose-500/30 rounded-xl transition-all duration-200" 
+                                 style="top: 10%; left: 63%; width: 24%; height: 15%;">
+                                <span class="absolute -top-3 -left-3 flex h-4 w-4">
+                                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                                    <span class="relative inline-flex rounded-full h-4 w-4 bg-rose-500 border border-white"></span>
+                                </span>
+                            </div>
+
+                            <!-- ETT with Stylet Middle Curved Tube -->
+                            <div onclick="showEquipDetails('ETT Tube & Stylet', 'Size #7.0 ID (Female) or #8.0 ID (Male). Pre-load the tube with the rigid malleable stylet, ensuring the tip does NOT extend past the Murphy eye (distal tip) of the ETT to prevent vocal cord trauma. Inflate the pilot balloon with 7ml air syringe to test cuff integrity, then deflate before insertion.')" 
+                                 class="absolute cursor-pointer border-2 border-dashed border-teal-500 bg-teal-500/10 hover:bg-teal-500/30 rounded-xl transition-all duration-200" 
+                                 style="top: 38%; left: 35%; width: 33%; height: 10%;">
+                                <span class="absolute -top-3 -left-3 flex h-4 w-4">
+                                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75"></span>
+                                    <span class="relative inline-flex rounded-full h-4 w-4 bg-teal-500 border border-white"></span>
+                                </span>
+                            </div>
+
+                            <!-- KY Jelly Middle Tube -->
+                            <div onclick="showEquipDetails('KY Jelly (Lubricant)', 'Sterile water-soluble lubricant. Apply generously to the distal 1/3 of the endotracheal tube and stylet to ease passage past the vocal cords and minimize subglottic mucosal scraping.')" 
+                                 class="absolute cursor-pointer border-2 border-dashed border-indigo-500 bg-indigo-500/10 hover:bg-indigo-500/30 rounded-xl transition-all duration-200" 
+                                 style="top: 50%; left: 46%; width: 8%; height: 26%;">
+                                <span class="absolute -top-3 -left-3 flex h-4 w-4">
+                                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
+                                    <span class="relative inline-flex rounded-full h-4 w-4 bg-indigo-500 border border-white"></span>
+                                </span>
+                            </div>
+
+                            <!-- Suction Tubing -->
+                            <div onclick="showEquipDetails('Suction Tubing & Yankauer', 'High pressure suction loops hooked directly to raw -120 to -150 mmHg vacuum levels. Position the rigid Yankauer wand underneath the right side of the pillow for instant cleanout.')" 
+                                 class="absolute cursor-pointer border-2 border-dashed border-amber-500 bg-amber-500/10 hover:bg-amber-500/30 rounded-xl transition-all duration-200" 
+                                 style="top: 50%; left: 58%; width: 24%; height: 28%;">
+                                <span class="absolute -top-3 -left-3 flex h-4 w-4">
+                                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                                    <span class="relative inline-flex rounded-full h-4 w-4 bg-amber-500 border border-white"></span>
+                                </span>
+                            </div>
+
+                            <!-- Face Mask concentric circle inside suction loop -->
+                            <div onclick="showEquipDetails('Face Mask Cushion', 'Concentric clear silicone mask. Essential for initiating pre-oxygenation loops or performing a tight two-person seal manual bag ventilation under Plan C.')" 
+                                 class="absolute cursor-pointer border-2 border-dashed border-pink-500 bg-pink-500/10 hover:bg-pink-500/30 rounded-xl transition-all duration-200" 
+                                 style="top: 54%; left: 67%; width: 13%; height: 18%;">
+                                <span class="absolute -top-3 -left-3 flex h-4 w-4">
+                                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
+                                    <span class="relative inline-flex rounded-full h-4 w-4 bg-pink-505 border border-white"></span>
+                                </span>
+                            </div>
+
+                            <!-- Introducer Bougie bottom thin line -->
+                            <div onclick="showEquipDetails('Introducer Bougie', 'Angled-tip (Coude) tracheal tube introducer. Slip the bougie through difficult cords first, feel for tactile tracheal clicks, then slide the ETT over the bougie track.')" 
+                                 class="absolute cursor-pointer border-2 border-dashed border-emerald-500 bg-emerald-500/10 hover:bg-emerald-500/30 rounded-xl transition-all duration-200" 
+                                 style="top: 74%; left: 50%; width: 44%; height: 6%;">
+                                <span class="absolute -top-3 -left-3 flex h-4 w-4">
+                                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                    <span class="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border border-white"></span>
+                                </span>
+                            </div>
+
+                        </div>
+
+                        <!-- Live Equipment Detail Viewer Container -->
+                        <div id="equip-detail-panel" class="mt-4 w-full bg-white border border-slate-200 rounded-xl p-3.5 text-left shadow-sm">
+                            <h5 id="equip-detail-title" class="text-sm font-black text-rose-600 uppercase tracking-wide">Interactive Guide</h5>
+                            <p id="equip-detail-text" class="text-sm text-slate-600 mt-1 leading-relaxed">
+                                Tap on any glowing equipment hotspot above (Direct Laryngoscope, ETT with Stylet, Suction, KY Jelly, Face Mask, Bougie) to display specialized PACU setups and troubleshooting procedures.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Touch Friendly Button Board below the image -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
+                        <button onclick="showEquipDetails('Direct Laryngoscope (DL)', 'Direct Laryngoscopy (DL) steel handle with detachable Mac blades. Ensure battery contacts are tight and the light shines bright and white. Always have a spare handle on the bottom deck.')" 
+                                class="kit-btn bg-rose-50 border border-rose-200 text-rose-900 text-xs py-2 px-3 rounded-xl font-bold flex items-center justify-center space-x-1.5 active:scale-95 transition-all cursor-pointer">
+                            <i class="fa-solid fa-stethoscope"></i>
+                            <span>Direct Laryngoscope</span>
+                        </button>
+                        <button onclick="showEquipDetails('Video Laryngoscope (VL)', 'Electronic Video Laryngoscope with integrated digital monitor. Green indicator checks validated (Passed Safety T6 check). Allows indirect view of vocal cords on a camera feed.')" 
+                                class="kit-btn bg-sky-50 border border-sky-200 text-sky-900 text-xs py-2 px-3 rounded-xl font-bold flex items-center justify-center space-x-1.5 active:scale-95 transition-all cursor-pointer">
+                            <i class="fa-solid fa-tv"></i>
+                            <span>Video Laryngoscope</span>
+                        </button>
+                        <button onclick="showEquipDetails('ETT Tube & Stylet', 'Size #7.0 ID (Female) or #8.0 ID (Male). Pre-load the tube with the rigid malleable stylet, ensuring the tip does NOT extend past the Murphy eye (distal tip) of the ETT to prevent vocal cord trauma. Inflate the pilot balloon with 7ml air syringe to test cuff integrity, then deflate before insertion.')" 
+                                class="kit-btn bg-teal-50 border border-teal-200 text-teal-900 text-xs py-2 px-3 rounded-xl font-bold flex items-center justify-center space-x-1.5 active:scale-95 transition-all col-span-2 cursor-pointer">
+                            <i class="fa-solid fa-file-prescription"></i>
+                            <span>ETT &amp; Stylet (7ml syringe)</span>
+                        </button>
+                        <button onclick="showEquipDetails('KY Jelly (Lubricant)', 'Sterile water-soluble lubricant. Apply generously to the distal 1/3 of the endotracheal tube and stylet to ease passage past the vocal cords.')" 
+                                class="kit-btn bg-indigo-50 border border-indigo-200 text-indigo-900 text-xs py-2 px-3 rounded-xl font-bold flex items-center justify-center space-x-1.5 active:scale-95 transition-all cursor-pointer">
+                            <i class="fa-solid fa-bottle-water"></i>
+                            <span>KY Jelly</span>
+                        </button>
+                        <button onclick="showEquipDetails('Suction Tubing & Yankauer', 'High pressure suction loops hooked directly to raw -120 to -150 mmHg vacuum levels. Position the rigid Yankauer wand underneath the right side of the pillow for instant cleanout.')" 
+                                class="kit-btn bg-amber-50 border border-amber-200 text-amber-900 text-xs py-2 px-3 rounded-xl font-bold flex items-center justify-center space-x-1.5 active:scale-95 transition-all cursor-pointer">
+                            <i class="fa-solid fa-pump-medical"></i>
+                            <span>Suction Loops</span>
+                        </button>
+                        <button onclick="showEquipDetails('Face Mask Cushion', 'Concentric clear silicone mask. Essential for initiating pre-oxygenation loops or performing a tight two-person seal manual bag ventilation.')" 
+                                class="kit-btn bg-pink-50 border border-pink-200 text-pink-900 text-xs py-2 px-3 rounded-xl font-bold flex items-center justify-center space-x-1.5 active:scale-95 transition-all cursor-pointer">
+                            <i class="fa-solid fa-face-surgical"></i>
+                            <span>Face Mask</span>
+                        </button>
+                        <button onclick="showEquipDetails('Introducer Bougie', 'Angled-tip (Coude) tracheal tube introducer. Slip the bougie through difficult cords first, feel for tactile tracheal clicks, then slide the ETT over.')" 
+                                class="kit-btn bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs py-2 px-3 rounded-xl font-bold flex items-center justify-center space-x-1.5 active:scale-95 transition-all cursor-pointer">
+                            <i class="fa-solid fa-lines-leaning"></i>
+                            <span>Bougie Introducer</span>
+                        </button>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- Tab: SOAP ME Checklist -->
+            <div id="intubTab-checklist" class="space-y-3 hidden">
+                <div class="bg-white border-2 border-slate-200 rounded-2xl p-4 shadow-sm">
+                    <div class="flex items-center justify-between mb-3.5 border-b border-slate-100 pb-2">
+                        <span class="text-xs font-black text-slate-700 uppercase tracking-wider">Preparation Checklist</span>
+                        <button onclick="resetChecklist()" class="text-rose-600 hover:text-rose-700 text-sm font-black flex items-center space-x-1.5 cursor-pointer">
+                            <i class="fa-solid fa-rotate-left"></i>
+                            <span>Reset Checklist</span>
+                        </button>
+                    </div>
+
+                    <!-- SOAP ME Items -->
+                    <div class="space-y-3">
+                        <!-- S -->
+                        <label class="flex items-start p-3.5 bg-slate-50 hover:bg-slate-100/70 rounded-xl border border-slate-200 cursor-pointer select-none transition-all">
+                            <input type="checkbox" class="soap-checkbox mt-1 mr-3 h-5 w-5 rounded border-slate-300 text-rose-600 focus:ring-0 cursor-pointer" onchange="updateSoapProgress()">
+                            <div>
+                                <span class="text-base font-black text-rose-600 mr-1.5">S</span>
+                                <span class="text-sm font-black text-slate-900">SUCTION</span>
+                                <p class="text-xs text-slate-500 mt-1 leading-relaxed">Yankauer rigid tip connected, vacuum verified, placed immediately under patient's right shoulder/pillow.</p>
+                            </div>
+                        </label>
+
+                        <!-- O -->
+                        <label class="flex items-start p-3.5 bg-slate-50 hover:bg-slate-100/70 rounded-xl border border-slate-200 cursor-pointer select-none transition-all">
+                            <input type="checkbox" class="soap-checkbox mt-1 mr-3 h-5 w-5 rounded border-slate-300 text-rose-600 focus:ring-0 cursor-pointer" onchange="updateSoapProgress()">
+                            <div>
+                                <span class="text-base font-black text-rose-600 mr-1.5">O</span>
+                                <span class="text-sm font-black text-slate-900">OXYGEN</span>
+                                <p class="text-xs text-slate-500 mt-1 leading-relaxed">Active high-flow pre-oxygenation circuit. NRB at 15 L/min or Ambu bag mask with 100% flow running.</p>
+                            </div>
+                        </label>
+
+                        <!-- A -->
+                        <label class="flex items-start p-3.5 bg-slate-50 hover:bg-slate-100/70 rounded-xl border border-slate-200 cursor-pointer select-none transition-all">
+                            <input type="checkbox" class="soap-checkbox mt-1 mr-3 h-5 w-5 rounded border-slate-300 text-rose-600 focus:ring-0 cursor-pointer" onchange="updateSoapProgress()">
+                            <div>
+                                <span class="text-base font-black text-rose-600 mr-1.5">A</span>
+                                <span class="text-sm font-black text-slate-900">AIRWAY</span>
+                                <p class="text-xs text-slate-500 mt-1 leading-relaxed">ETT size verified with checked cuff using the 7ml air syringe, stylet loaded, backup Laryngeal Mask (LMA) at hand.</p>
+                            </div>
+                        </label>
+
+                        <!-- P -->
+                        <label class="flex items-start p-3.5 bg-slate-50 hover:bg-slate-100/70 rounded-xl border border-slate-200 cursor-pointer select-none transition-all">
+                            <input type="checkbox" class="soap-checkbox mt-1 mr-3 h-5 w-5 rounded border-slate-300 text-rose-600 focus:ring-0 cursor-pointer" onchange="updateSoapProgress()">
+                            <div>
+                                <span class="text-base font-black text-rose-600 mr-1.5">P</span>
+                                <span class="text-sm font-black text-slate-900">PHARMACOLOGY</span>
+                                <p class="text-xs text-slate-500 mt-1 leading-relaxed">Induction agents (Propofol/Etomidate), Paralytics (Sux/Roc), and post-intubation sedation labeled and ready in syringes.</p>
+                            </div>
+                        </label>
+
+                        <!-- M -->
+                        <label class="flex items-start p-3.5 bg-slate-50 hover:bg-slate-100/70 rounded-xl border border-slate-200 cursor-pointer select-none transition-all">
+                            <input type="checkbox" class="soap-checkbox mt-1 mr-3 h-5 w-5 rounded border-slate-300 text-rose-600 focus:ring-0 cursor-pointer" onchange="updateSoapProgress()">
+                            <div>
+                                <span class="text-base font-black text-rose-600 mr-1.5">M</span>
+                                <span class="text-sm font-black text-slate-900">MONITORING</span>
+                                <p class="text-xs text-slate-500 mt-1 leading-relaxed">Continuous ECG, automatic BP cuff cycling 2-min intervals, Pulse Ox sound audible, <span class="text-rose-600 font-extrabold">Waveform Capnography (EtCO₂) calibrated &amp; in-line.</span></p>
+                            </div>
+                        </label>
+
+                        <!-- E -->
+                        <label class="flex items-start p-3.5 bg-slate-50 hover:bg-slate-100/70 rounded-xl border border-slate-200 cursor-pointer select-none transition-all">
+                            <input type="checkbox" class="soap-checkbox mt-1 mr-3 h-5 w-5 rounded border-slate-300 text-rose-600 focus:ring-0 cursor-pointer" onchange="updateSoapProgress()">
+                            <div>
+                                <span class="text-base font-black text-rose-600 mr-1.5">E</span>
+                                <span class="text-sm font-black text-slate-900">EQUIPMENT &amp; ESCAPE PLAN</span>
+                                <p class="text-xs text-slate-500 mt-1 leading-relaxed">Ventilator at bedside, circuit tested. Explicit plan made: "If intubation fails, we will place an LMA and wake/call anesthesia."</p>
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- Progress bar -->
+                    <div class="mt-4 pt-4 border-t border-slate-200">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span class="text-sm font-bold text-slate-500">Ready Quotient</span>
+                            <span id="soap-pct" class="text-sm font-black text-rose-600">0%</span>
+                        </div>
+                        <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                            <div id="soap-progress-bar" class="bg-rose-500 h-full w-0 transition-all duration-300"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Portal 3: Difficult Airway (ASA Pathway Plan A, B, C, D) Modal -->
+    <div id="difficultAirwayPortal" class="fixed inset-0 bg-slate-50 z-50 transform translate-y-full transition-transform duration-300 overflow-y-auto no-scrollbar hidden font-sans">
+        <div class="sticky top-0 bg-white border-b border-slate-200 px-4 py-4 flex items-center justify-between z-10 shadow-sm">
+            <div class="flex items-center space-x-2.5">
+                <div class="bg-amber-500/10 text-amber-600 p-2.5 rounded-xl">
+                    <i class="fa-solid fa-person-falling-burst text-lg"></i>
+                </div>
+                <div>
+                    <h3 class="font-black text-base text-slate-900">ASA Difficult Airway Algorithm</h3>
+                    <p class="text-[10px] text-amber-600 font-bold uppercase tracking-wider">Unanticipated Difficult Intubation Protocol</p>
+                </div>
+            </div>
+            <button onclick="closePortal('difficultAirwayPortal')" class="bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 p-2.5 rounded-full transition-all cursor-pointer">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <div class="p-4 space-y-4">
+            <!-- Critical Help Banner -->
+            <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl p-4 flex items-start space-x-3 shadow-sm">
+                <div class="bg-rose-600 text-white p-3 rounded-xl mt-0.5 shadow flex items-center justify-center">
+                    <i class="fa-solid fa-phone-volume text-xl"></i>
+                </div>
+                <div>
+                    <h4 class="font-black text-sm text-rose-800 uppercase tracking-wide">Emergency Protocol Mandate</h4>
+                    <p class="text-xs text-rose-700 mt-1 leading-relaxed font-bold">
+                        Declare difficult airway early. Limit total laryngoscopy attempts. Do not persist if ventilation is failing. Call for the Difficult Airway Cart immediately.
+                    </p>
+                </div>
+            </div>
+
+            <!-- ASA Plan A, B, C, D Steps -->
+            <div class="space-y-4 overflow-y-auto max-h-[70vh] no-scrollbar">
+                
+                <!-- Plan A -->
+                <div class="bg-white border-2 border-emerald-300 rounded-2xl p-4 shadow-sm">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-3">
+                        <div class="flex items-center space-x-2.5">
+                            <span class="bg-emerald-500 text-white text-[10px] font-black px-2.5 py-1 rounded-lg flex items-center justify-center shrink-0 shadow-sm leading-none uppercase">Plan A</span>
+                            <h4 class="font-black text-sm text-emerald-700">First-Line Intubation</h4>
+                        </div>
+                        <span class="bg-emerald-100 text-emerald-800 text-[10px] uppercase font-black px-2 py-1 rounded">Optimized DL/VL</span>
+                    </div>
+                    <p class="text-xs text-slate-800 font-black leading-relaxed">
+                        Goal: Achieve tracheal intubation swiftly under ideal circumstances.
+                    </p>
+                    <ul class="text-sm text-slate-600 mt-2 space-y-2 list-disc list-inside pl-1">
+                        <li><span class="text-slate-700 font-bold">Positioning:</span> Ramped or sniffing position.</li>
+                        <li><span class="text-slate-700 font-bold">Pre-Oxygenate:</span> 100% O₂ via high-flow nasal cannula or tight face mask.</li>
+                        <li><span class="text-slate-700 font-bold">Action:</span> Use Videolaryngoscopy (VL) early. Optimize view with external laryngeal manipulation (BURP).</li>
+                        <li class="text-rose-600 font-black"><i class="fa-solid fa-triangle-exclamation mr-1"></i>MAXIMUM 3 attempts (2 + 1 rescue by experienced provider).</li>
+                    </ul>
+                </div>
+
+                <!-- Plan B -->
+                <div class="bg-white border-2 border-blue-300 rounded-2xl p-4 shadow-sm">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-3">
+                        <div class="flex items-center space-x-2.5">
+                            <span class="bg-blue-500 text-white text-[10px] font-black px-2.5 py-1 rounded-lg flex items-center justify-center shrink-0 shadow-sm leading-none uppercase">Plan B</span>
+                            <h4 class="font-black text-sm text-blue-700">Alternative Airway Device</h4>
+                        </div>
+                        <span class="bg-blue-100 text-blue-800 text-[10px] uppercase font-black px-2 py-1 rounded">SGA / LMA Rescue</span>
+                    </div>
+                    <p class="text-xs text-slate-800 font-black leading-relaxed">
+                        Goal: Establish secure supraglottic ventilation when intubation fails.
+                    </p>
+                    <ul class="text-sm text-slate-600 mt-2 space-y-2 list-disc list-inside pl-1">
+                        <li><span class="text-slate-700 font-bold">Action:</span> Insert a 2nd-generation Supraglottic Airway (SGA / LMA - ProSeal, Supreme, or i-gel).</li>
+                        <li><span class="text-slate-700 font-bold">Confirmation:</span> Verify chest rise, bilateral breath sounds, and EtCO₂ waveform.</li>
+                        <li><span class="text-slate-700 font-bold">Decision:</span> If successful, consider intubating through LMA or waking patient.</li>
+                        <li class="text-rose-600 font-black"><i class="fa-solid fa-triangle-exclamation mr-1"></i>MAXIMUM 2 attempts at SGA insertion.</li>
+                    </ul>
+                </div>
+
+                <!-- Plan C -->
+                <div class="bg-white border-2 border-amber-300 rounded-2xl p-4 shadow-sm">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-3">
+                        <div class="flex items-center space-x-2.5">
+                            <span class="bg-amber-500 text-white text-[10px] font-black px-2.5 py-1 rounded-lg flex items-center justify-center shrink-0 shadow-sm leading-none uppercase">Plan C</span>
+                            <h4 class="font-black text-sm text-amber-700">Face Mask Ventilation / Wake Up</h4>
+                        </div>
+                        <span class="bg-amber-100 text-amber-800 text-[10px] uppercase font-black px-2 py-1 rounded">Ventilate &amp; Reverse</span>
+                    </div>
+                    <p class="text-xs text-slate-800 font-black leading-relaxed">
+                        Goal: Maintain oxygenation and revert to spontaneous breathing.
+                    </p>
+                    <ul class="text-sm text-slate-600 mt-2 space-y-2 list-disc list-inside pl-1">
+                        <li><span class="text-slate-700 font-bold">Action:</span> Two-person bag-mask ventilation. Insert oral (Guedel) and nasal (nasopharyngeal) airways.</li>
+                        <li><span class="text-slate-700 font-bold">Pharmacology:</span> Reverse neuromuscular blockade immediately (e.g., Sugammadex for Rocuronium, or Neostigmine).</li>
+                        <li><span class="text-slate-700 font-bold">Clinical State:</span> Allow patient to awaken. Maintain spontaneous respirations. Postpone elective procedures.</li>
+                    </ul>
+                </div>
+
+                <!-- Plan D -->
+                <div class="bg-white border-2 border-rose-300 rounded-2xl p-4 shadow-sm">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-3">
+                        <div class="flex items-center space-x-2.5">
+                            <span class="bg-rose-500 text-white text-[10px] font-black px-2.5 py-1 rounded-lg flex items-center justify-center shrink-0 shadow-sm leading-none uppercase">Plan D</span>
+                            <h4 class="font-black text-sm text-rose-700">Emergency Invasive Airway</h4>
+                        </div>
+                        <span class="bg-rose-500 text-white text-[10px] uppercase font-black px-2 py-1 rounded animate-pulse">CICO Emergency</span>
+                    </div>
+                    <p class="text-xs text-rose-700 font-black leading-relaxed font-bold">
+                        CRITICAL SCENARIO: "Cannot Intubate, Cannot Oxygenate" (CICO).
+                    </p>
+                    <ul class="text-sm text-slate-600 mt-2 space-y-2 list-disc list-inside pl-1">
+                        <li><span class="text-slate-800 font-bold">Diagnosis:</span> Failed Intubation (Plan A) AND Failed SGA (Plan B) AND Unable to mask-ventilate (Plan C).</li>
+                        <li><span class="text-slate-800 font-bold">Immediate Action:</span> Declare Plan D. Perform emergency **Front-of-Neck Access (FONA)**.</li>
+                        <li><span class="text-slate-800 font-bold">Method:</span> Scalpel-Bougie-Tube technique (perform surgical cricothyroidotomy).</li>
+                        <li class="text-rose-600 font-black"><i class="fa-solid fa-circle-exclamation mr-1 animate-pulse"></i>Call surgical backup and ENT if available. Do not delay!</li>
+                    </ul>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Portal 4: Servo-U Checking Procedure -->
+    <div id="servouPortal" class="fixed inset-0 bg-slate-50 z-50 transform translate-y-full transition-transform duration-300 overflow-y-auto no-scrollbar hidden font-sans">
+        <div class="sticky top-0 bg-white border-b border-slate-200 px-4 py-4 flex items-center justify-between z-10 shadow-sm">
+            <div class="flex items-center space-x-2.5">
+                <div class="bg-blue-500/10 text-blue-600 p-2.5 rounded-xl">
+                    <i class="fa-solid fa-desktop text-lg"></i>
+                </div>
+                <div>
+                    <h3 class="font-black text-base text-slate-900">Servo-U Verification</h3>
+                    <p class="text-[9px] text-blue-600 font-bold uppercase tracking-wider">Bedside Pre-Use Checklist</p>
+                </div>
+            </div>
+            <button onclick="closePortal('servouPortal')" class="bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 p-2.5 rounded-full transition-all cursor-pointer">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <div class="p-4 space-y-4">
+            <!-- Alert Info -->
+            <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 flex items-start space-x-2.5">
+                <i class="fa-solid fa-circle-info text-blue-600 mt-0.5"></i>
+                <div class="text-xs text-blue-800 font-medium">
+                    <p class="font-bold">Device Locations:</p>
+                    <p>T2 PACU, T4 PACU, T6 PACU</p>
+                </div>
+            </div>
+
+            <!-- Screen Simulator Container -->
+            <div class="bg-slate-900 text-white rounded-3xl p-4 border-4 border-slate-800 shadow-xl relative overflow-hidden">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2 mb-3">
+                    <span class="text-xs font-black tracking-widest text-slate-400">MAQUET SERVO-U TOUCHSCREEN</span>
+                    <span id="servou-header-status" class="bg-cyan-500/20 text-cyan-300 text-[10px] px-2 py-0.5 rounded font-bold animate-pulse">STANDBY SETUP</span>
+                </div>
+
+                <!-- Simulation Screen Stage Display -->
+                <div id="servou-screen" class="bg-slate-955 rounded-xl p-3 min-h-[220px] flex flex-col justify-between border border-slate-800 transition-all no-scrollbar overflow-y-auto">
+                    <div id="servou-screen-body" class="space-y-2 h-full flex flex-col justify-center">
+                    </div>
+                </div>
+
+                <!-- Interactive Hardware Base Simulation Area -->
+                <div class="mt-4 pt-3 border-t border-slate-800 flex justify-between items-center">
+                    <div class="flex space-x-2">
+                        <button onclick="pressServoUPower()" class="w-10 h-10 rounded-full bg-red-600 active:bg-red-500 shadow-lg flex items-center justify-center text-white border-2 border-red-800 active:scale-90 transition-all cursor-pointer" title="Toggle Power Switch">
+                            <i class="fa-solid fa-power-off text-sm"></i>
+                        </button>
+                        <span class="text-[10px] text-slate-400 font-bold self-center uppercase">Rear Power Switch</span>
+                    </div>
+
+                    <!-- Progress Indicator -->
+                    <div class="text-right">
+                        <span class="text-[10px] text-slate-400 block font-bold uppercase">Pre-Use Check Progress</span>
+                        <span id="servou-progress-text" class="text-sm font-black text-cyan-400">Step 1/9</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Detailed Steps List -->
+            <div class="bg-white border-2 border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+                <h4 class="font-black text-sm text-slate-900 border-b border-slate-100 pb-2 flex items-center">
+                    <i class="fa-solid fa-list-check text-blue-600 mr-2"></i>
+                    <span>Quickguide Verification Workflow</span>
+                </h4>
+                <div id="servou-step-list" class="space-y-3 font-sans">
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+
+    <!-- Portal 5: Dräger Evita V800 Checking Procedure -->
+    <div id="evitaPortal" class="fixed inset-0 bg-slate-50 z-50 transform translate-y-full transition-transform duration-300 overflow-y-auto no-scrollbar hidden font-sans">
+        <div class="sticky top-0 bg-white border-b border-slate-200 px-4 py-4 flex items-center justify-between z-10 shadow-sm">
+            <div class="flex items-center space-x-2.5">
+                <div class="bg-indigo-500/10 text-indigo-600 p-2.5 rounded-xl">
+                    <i class="fa-solid fa-stethoscope text-lg"></i>
+                </div>
+                <div>
+                    <h3 class="font-black text-sm text-slate-900">Bedside System Check &amp; EtCO₂ Calib</h3>
+                    <p class="text-[10px] text-indigo-600 font-bold uppercase tracking-wider">Official System Check &amp; EtCO₂ Calib</p>
+                </div>
+            </div>
+            <button onclick="closePortal('evitaPortal')" class="bg-slate-100 hover:bg-slate-200 text-slate-600 p-2.5 rounded-full transition-all cursor-pointer">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <div class="p-4 space-y-4">
+            <!-- Alert Info -->
+            <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 flex items-start space-x-2.5">
+                <i class="fa-solid fa-circle-info text-indigo-600 mt-0.5"></i>
+                <div class="text-xs text-indigo-800 font-medium">
+                    <p class="font-bold">Device Locations:</p>
+                    <p>T4 PACU, T6 PACU</p>
+                </div>
+            </div>
+            
+            <!-- Quick Sub-Navigation Tabs inside Dräger -->
+            <div class="flex bg-slate-200/60 border border-slate-300/40 p-1 rounded-xl">
+                <button onclick="switchEvitaMode('system-test')" id="evitaTabBtn-test" class="flex-1 py-2 text-xs font-black rounded-lg text-center bg-indigo-600 text-white transition-all shadow-sm cursor-pointer">
+                    System Check (1-16 Steps)
+                </button>
+                <button onclick="switchEvitaMode('etco2')" id="evitaTabBtn-etco2" class="flex-1 py-2 text-xs font-black rounded-lg text-center text-slate-600 hover:text-slate-900 transition-all cursor-pointer">
+                    EtCO₂ Sensor Calibration
+                </button>
+            </div>
+
+            <!-- Substage: System test Simulator -->
+            <div id="evita-test-simulator" class="space-y-4">
+                
+                <!-- Display Terminal -->
+                <div class="bg-slate-900 text-white rounded-3xl p-4 border-4 border-slate-800 shadow-xl relative overflow-hidden">
+                    <div class="flex justify-between items-center border-b border-slate-800 pb-2 mb-3">
+                        <span class="text-xs font-black tracking-widest text-slate-400">DRÄGER EVITA V800 VIEWPORT</span>
+                        <span id="drager-header-status" class="bg-indigo-500/20 text-indigo-300 text-[10px] px-2 py-0.5 rounded font-bold">SYSTEM TEST</span>
+                    </div>
+
+                    <!-- Simulator screen box -->
+                    <div id="evita-screen" class="bg-slate-955 rounded-xl p-3 min-h-[220px] flex flex-col justify-between border border-slate-800 transition-all overflow-y-auto no-scrollbar">
+                        <div id="evita-screen-body" class="space-y-2 h-full flex flex-col justify-center"></div>
+                    </div>
+
+                    <!-- Hardware interface - Rotary knob relocated to the RIGHT side -->
+                    <div class="mt-4 pt-3 border-t border-slate-800 flex justify-between items-center">
+                        <div class="text-left">
+                            <span class="text-[10px] text-slate-400 block font-bold uppercase">System Sequence</span>
+                            <span id="evita-progress-text" class="text-sm font-black text-indigo-400">Step 1/16</span>
+                        </div>
+
+                        <div class="flex items-center space-x-3">
+                            <span class="text-[10px] text-slate-400 font-bold uppercase text-right leading-none">Confirm via<br>Rotary Knob</span>
+                            <!-- Clickable Rotary Dial on the Right side -->
+                            <button onclick="pressEvitaRotary()" class="w-12 h-12 rounded-full bg-slate-800 active:bg-slate-700 shadow-lg border-4 border-slate-700 active:scale-90 transition-all flex flex-col items-center justify-center text-slate-400 relative cursor-pointer" title="Rotate and press to confirm option">
+                                <i class="fa-solid fa-circle-notch text-xs animate-spin-slow"></i>
+                                <span class="text-[8px] font-bold block mt-0.5">PRESS</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Text directions tracker -->
+                <div class="bg-white border-2 border-slate-200 rounded-2xl p-4 shadow-sm space-y-3 font-sans">
+                    <h4 class="font-black text-sm text-slate-900 border-b border-slate-100 pb-2 flex items-center">
+                        <i class="fa-solid fa-list-check text-indigo-600 mr-2"></i>
+                        <span>System Test Step Log</span>
+                    </h4>
+                    <div id="evita-step-list" class="space-y-2.5 max-h-[220px] overflow-y-auto pr-1 font-sans animate-all duration-300">
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Substage: EtCO2 Calibration Guide & Simulator -->
+            <div id="evita-etco2-simulator" class="space-y-4 hidden font-sans">
+                <div class="bg-white border-2 border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+                    <h4 class="font-black text-sm text-slate-900 border-b border-slate-100 pb-1.5 flex items-center">
+                        <i class="fa-solid fa-wind text-indigo-600 mr-2"></i>
+                        <span>EtCO₂ Sensor Calibration Workflow</span>
+                    </h4>
+                    
+                    <div class="bg-slate-955 rounded-xl p-4 text-slate-100 font-mono space-y-4 border border-slate-800">
+                        <div class="flex justify-between items-center text-slate-400 border-b border-slate-800 pb-2">
+                            <span>DRÄGER CO₂ SETUP</span>
+                            <span class="text-emerald-400 text-xs font-bold animate-pulse">CALIBRATION</span>
+                        </div>
+
+                        <!-- Mini Step Trigger -->
+                        <div class="space-y-3 text-xs">
+                            <p class="text-slate-300">Follow the path:</p>
+                            <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-800 flex flex-col space-y-2">
+                                <p class="flex items-center text-slate-400">
+                                    <span class="bg-slate-800 px-1.5 py-0.5 rounded text-white mr-1.5">1</span>
+                                    <span>Choose: <strong class="text-slate-200">"Sensor"</strong></span>
+                                </p>
+                                <p class="flex items-center text-slate-400">
+                                    <span class="bg-slate-800 px-1.5 py-0.5 rounded text-white mr-1.5">2</span>
+                                    <span>Select: <strong class="text-slate-200">"CO₂ sensor"</strong></span>
+                                </p>
+                            </div>
+
+                            <div class="pt-2">
+                                <button onclick="triggerEtco2Zero()" class="w-full bg-indigo-600 hover:bg-indigo-505 text-white font-extrabold py-3 px-4 rounded-xl text-center shadow-lg active:scale-95 transition-all flex items-center justify-center space-x-2 cursor-pointer">
+                                    <i class="fa-solid fa-play"></i>
+                                    <span>Tap "Start" to Zero Calibration</span>
+                                </button>
+                            </div>
+
+                            <div id="etco2-progress-box" class="hidden p-3 bg-slate-900 rounded-lg text-center space-y-1 animate-pulse border border-slate-800">
+                                <p class="text-teal-400 font-bold">Zeroing CO₂ Sensor in Progress...</p>
+                                <p class="text-[10px] text-slate-500">Wait 10 seconds. Do not breath on sensor probe.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-3 flex items-start space-x-2.5 text-xs text-indigo-800 font-semibold leading-relaxed">
+                        <i class="fa-solid fa-circle-exclamation text-indigo-600 mt-0.5 text-sm"></i>
+                        <p>
+                            The EtCO₂ sensor must be zero-calibrated at every patient change or if capnography waveform shows drift. Always verify clean breathing adaptors are coupled.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+
+    <!-- Portal 6: Optiflow Setup Procedure -->
+    <div id="optiflowPortal" class="fixed inset-0 bg-slate-50 z-50 transform translate-y-full transition-transform duration-300 overflow-y-auto no-scrollbar hidden font-sans">
+        <div class="sticky top-0 bg-white border-b border-slate-200 px-4 py-4 flex items-center justify-between z-10 shadow-sm">
+            <div class="flex items-center space-x-2.5">
+                <div class="bg-emerald-500/10 text-emerald-600 p-2.5 rounded-xl flex items-center justify-center">
+                    <i class="fa-solid fa-water text-lg"></i>
+                </div>
+                <div>
+                    <h3 class="font-black text-base text-slate-900">Fisher &amp; Paykel Optiflow Setup</h3>
+                    <p class="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">Ref: AA451 &amp; AA031 Quick Guides</p>
+                </div>
+            </div>
+            <button onclick="closePortal('optiflowPortal')" class="bg-slate-100 hover:bg-slate-200 text-slate-605 p-2.5 rounded-full transition-all cursor-pointer">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <div class="p-4 space-y-4">
+            <!-- Alert Info -->
+            <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-start space-x-2.5">
+                <i class="fa-solid fa-circle-info text-emerald-600 mt-0.5"></i>
+                <div class="text-xs text-emerald-800 font-medium">
+                    <p class="font-bold">Device Locations:</p>
+                    <p class="leading-relaxed">T6 Th8 Equipment Bay, T6 Th1 Equipment Bay, T4 Th4 Equipment Bay</p>
+                </div>
+            </div>
+            
+            <!-- Dynamic Setup Interactive Dashboard -->
+            <div class="bg-slate-900 text-white rounded-3xl p-4 border-4 border-slate-800 shadow-xl relative overflow-hidden">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2 mb-3">
+                    <span class="text-xs font-black tracking-widest text-slate-400">OPTIFLOW HUMIDIFIER SIMULATOR</span>
+                    <span id="optiflow-mode-indicator" class="bg-emerald-500/20 text-emerald-300 text-[10px] px-2 py-0.5 rounded font-bold animate-pulse">37°C INVASIVE</span>
+                </div>
+
+                <!-- Simulation Visual Field -->
+                <div id="optiflow-screen" class="bg-slate-955 rounded-xl p-4 min-h-[250px] flex flex-col justify-between border border-slate-800 transition-all overflow-y-auto no-scrollbar">
+                    <div id="optiflow-screen-body" class="space-y-2"></div>
+                </div>
+
+                <!-- Step Navigator buttons -->
+                <div class="mt-4 pt-3 border-t border-slate-800 flex justify-between items-center">
+                    <div class="flex space-x-2">
+                        <button onclick="prevOptiflowStep()" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-700 cursor-pointer">
+                            <i class="fa-solid fa-arrow-left"></i> Back
+                        </button>
+                        <button onclick="nextOptiflowStep()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-1.5 rounded-lg text-xs font-black shadow-lg cursor-pointer">
+                            Next Step <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                    </div>
+
+                    <div class="text-right">
+                        <span id="optiflow-step-counter" class="text-sm font-black text-emerald-400">Step 1/6</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Optiflow Detailed Instruction List -->
+            <div class="bg-white border-2 border-slate-200 rounded-2xl p-4 shadow-sm space-y-3 font-sans">
+                <h4 class="font-black text-sm text-slate-900 border-b border-slate-100 pb-2 flex items-center">
+                    <i class="fa-solid fa-shield-halved text-emerald-600 mr-2"></i>
+                    <span>AA451 Oxygen Kit Setup Steps</span>
+                </h4>
+                <div id="optiflow-step-list" class="space-y-3 font-sans">
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Consolidated Unified Scripts and Simulation Logics -->
+    <script>
+        // ==========================================
+        // 1. App Configuration & Global State
+        // ==========================================
+        let isServoUPoweredOn = false;
+        let currentServoUStep = 1;
+        let currentEvitaStep = 1;
+        let currentOptiflowStep = 1;
+        let evitaMode = "system-test";
+
+        // ==========================================
+        // 2. Authentication Gateways & Logics
+        // ==========================================
+        window.onload = function () {
+            checkLoginState();
+        };
+
+        function checkLoginState() {
+            if (sessionStorage.getItem('pacu_portal_authorized') === 'true') {
+                document.getElementById('loginPage').classList.add('hidden');
+                document.getElementById('appContent').classList.remove('hidden');
+            } else {
+                document.getElementById('loginPage').classList.remove('hidden');
+                document.getElementById('appContent').classList.add('hidden');
+            }
+        }
+
+        function handleLogin(event) {
+            event.preventDefault();
+            const usernameInput = document.getElementById('username').value.trim();
+            const passwordInput = document.getElementById('password').value.trim();
+            const loginError = document.getElementById('loginError');
+
+            if (usernameInput === 'TMH' && passwordInput === '2468') {
+                loginError.classList.add('hidden');
+                sessionStorage.setItem('pacu_portal_authorized', 'true');
+                
+                // Elegant clinical transition fade-out
+                const loginPage = document.getElementById('loginPage');
+                loginPage.classList.add('opacity-0', 'transition-opacity', 'duration-300');
+                
+                setTimeout(() => {
+                    loginPage.classList.add('hidden');
+                    loginPage.classList.remove('opacity-0');
+                    document.getElementById('appContent').classList.remove('hidden');
+                }, 300);
+            } else {
+                loginError.classList.remove('hidden');
+                document.getElementById('password').value = '';
+                document.getElementById('password').focus();
+            }
+        }
+
+        function handleLogout() {
+            sessionStorage.removeItem('pacu_portal_authorized');
+            // Clear inputs inside form
+            document.getElementById('username').value = '';
+            document.getElementById('password').value = '';
+            document.getElementById('loginError').classList.add('hidden');
+            checkLoginState();
+        }
+
+        // ==========================================
+        // 3. Shared HTML/SVG Assets
+        // ==========================================
+        const wallOutletsSVG = `
+            <div class="my-2 bg-slate-200/50 p-3 rounded-2xl border border-slate-300 shadow-inner flex flex-col items-center">
+                <span class="text-[9px] uppercase font-bold text-slate-500 tracking-widest mb-2">Hospital Bedside Utilities Setup</span>
+                <svg viewBox="0 0 420 180" class="w-full max-w-sm h-auto bg-slate-100 rounded-xl border border-slate-300 p-2 shadow-inner">
+                    <!-- Cream Panel Base -->
+                    <rect x="5" y="5" width="410" height="170" rx="12" fill="#faf6ed" stroke="#d1d5db" stroke-width="1.5"/>
+                    <line x1="140" y1="5" x2="140" y2="175" stroke="#e2e8f0" stroke-dasharray="4 4" stroke-width="1.5"/>
+                    <line x1="280" y1="5" x2="280" y2="175" stroke="#e2e8f0" stroke-dasharray="4 4" stroke-width="1.5"/>
+                    
+                    <!-- Left Outlet: O2 -->
+                    <circle cx="72.5" cy="80" r="32" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+                    <circle cx="72.5" cy="80" r="24" fill="#f8fafc" stroke="#94a3b8" stroke-width="1"/>
+                    <circle cx="72.5" cy="80" r="14" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5"/>
+                    <text x="72.5" y="38" fill="#1e293b" font-size="11" font-weight="900" text-anchor="middle">O2</text>
+                    <text x="72.5" y="47" fill="#64748b" font-size="6" font-weight="extrabold" text-anchor="middle">Gem</text>
+                    <path d="M 69.5 45 L 72.5 43 L 75.5 45" fill="none" stroke="#64748b" stroke-width="1" />
+                    <rect x="22.5" y="122" width="100" height="16" rx="4" fill="#e2e8f0"/>
+                    <text x="72.5" y="133" fill="#1e293b" font-size="8" font-weight="900" font-family="monospace" text-anchor="middle">T6#4/TU/OXY/01</text>
+                    
+                    <!-- White oxygen hose connected to Left Outlet -->
+                    <path d="M 72.5 80 C 72.5 110, 62.5 140, 62.5 175" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>
+                    <path d="M 72.5 80 C 72.5 110, 62.5 140, 62.5 175" fill="none" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+                    
+                    <!-- Center Outlet: Medical Air (MA) - Connected with Black & White Stripe Details -->
+                    <circle cx="210" cy="80" r="32" fill="#000000" stroke="#000000" stroke-width="2.5"/>
+                    <circle cx="210" cy="80" r="24" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>
+                    <circle cx="210" cy="80" r="18" fill="#000000"/>
+                    <circle cx="210" cy="80" r="10" fill="#ffffff" stroke="#000000" stroke-width="2"/>
+                    <circle cx="210" cy="80" r="4" fill="#000000"/>
+                    
+                    <text x="210" y="38" fill="#000000" font-size="11" font-weight="900" text-anchor="middle">MA</text>
+                    <text x="210" y="47" fill="#000000" font-size="6" font-weight="extrabold" text-anchor="middle">Gem</text>
+                    <path d="M 207 45 L 210 43 L 213 45" fill="none" stroke="#000000" stroke-width="1" />
+                    <rect x="185" y="122" width="100" height="16" rx="4" fill="#000000"/>
+                    <text x="210" y="133" fill="#ffffff" font-size="8" font-weight="900" font-family="monospace" text-anchor="middle">T6#4/TU/MA4/01</text>
+                    
+                    <!-- Black & White Striped air hose connected to Center Outlet -->
+                    <path d="M 210 80 C 210 115, 230 140, 235 175" fill="none" stroke="#000000" stroke-width="11" stroke-linecap="round"/>
+                    <path d="M 210 80 C 210 115, 230 140, 235 175" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round" stroke-dasharray="6 8"/>
+
+                    <!-- Right Side: Detailed Hospital-Grade Electrical Socket with Plug Inserted -->
+                    <text x="350" y="38" fill="#1e293b" font-size="10" font-weight="900" text-anchor="middle">POWER SOCKET</text>
+                    <rect x="310" y="50" width="80" height="60" rx="8" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="1.5"/>
+                    <rect x="320" y="65" width="20" height="30" rx="2" fill="#3b82f6" />
+                    <rect x="360" y="65" width="20" height="30" rx="2" fill="#3b82f6" />
+                    <path d="M 366 73 L 374 73 M 367 80 L 373 80 M 370 85 L 370 91" stroke="#1d4ed8" stroke-width="1.5" stroke-linecap="round"/>
+                    
+                    <rect x="315" y="70" width="30" height="20" rx="4" fill="#334155" stroke="#1e293b" stroke-width="1"/>
+                    <rect x="325" y="67" width="10" height="4" fill="#94a3b8" rx="0.5"/>
+                    <path d="M 330 80 C 330 115, 345 140, 350 175" fill="none" stroke="#0f172a" stroke-width="6" stroke-linecap="round"/>
+                    
+                    <rect x="300" y="122" width="100" height="16" rx="4" fill="#bfdbfe"/>
+                    <text x="350" y="133" fill="#1d4ed8" font-size="8" font-weight="900" font-family="monospace" text-anchor="middle">T6#4/TU/GPO/01</text>
+                </svg>
+            </div>
+        `;
+
+        const servoUStandbyScreenHTML = `
+            <div class="flex flex-col h-full text-slate-100 font-sans text-[11px] select-none relative bg-slate-950">
+                <div class="flex justify-between items-center bg-[#515c6b] px-2 py-1 text-slate-100 shrink-0">
+                    <div class="flex items-center space-x-1.5">
+                        <span class="bg-yellow-500 text-slate-900 px-1 rounded-sm text-[8px] font-bold">🔔</span>
+                        <span class="bg-[#1cb0db]/30 text-[#1cb0db] font-bold text-[8.5px] px-1.5 py-0.5 rounded-sm">Battery operation</span>
+                    </div>
+                    <div class="text-[9.5px] font-bold flex items-center space-x-2">
+                        <span>PBW ....</span>
+                        <span>15:52 21/05/26</span>
+                        <span class="bg-yellow-500 text-slate-900 px-1 py-0.5 rounded text-[8px] font-bold">48 min 🔋</span>
+                    </div>
+                </div>
+
+                <div class="flex-1 grid grid-cols-12 gap-2 p-2 bg-slate-900 items-stretch relative">
+                    <div class="col-span-8 flex flex-col justify-center space-y-2 border-r border-slate-850 pr-2">
+                        <div class="text-rose-500 font-black text-2xl tracking-wider leading-none">STANDBY</div>
+                        <div class="text-rose-400 font-extrabold text-[10px] tracking-wide uppercase">Patient Not Ventilated</div>
+                        <div class="grid grid-cols-3 gap-1 pt-1">
+                            <div class="bg-slate-955 border border-slate-800 p-1 rounded text-center">
+                                <span class="text-[7px] text-slate-500 block uppercase">Category</span>
+                                <span class="font-extrabold text-white text-[9px] block">ADULT</span>
+                                <span class="text-[7px] text-slate-400 block">VT 100-4000 ml</span>
+                            </div>
+                            <div class="bg-slate-955 border border-slate-800 p-1 rounded text-center">
+                                <span class="text-[7px] text-slate-500 block uppercase">Type</span>
+                                <span class="font-extrabold text-white text-[9px] block">INVASIVE</span>
+                            </div>
+                            <div class="bg-slate-955 border border-slate-800 p-1 rounded text-center">
+                                <span class="text-[7px] text-slate-505 block uppercase">Mode</span>
+                                <span class="font-extrabold text-white text-[9px] block">VOLUME CONTROL</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-span-4 flex flex-col justify-start space-y-2 pl-1">
+                        <div class="bg-emerald-955/40 border border-emerald-800/60 rounded p-1.5 flex items-center space-x-1.5">
+                            <i class="fa-solid fa-circle-check text-emerald-400 text-xs shrink-0 animate-pulse"></i>
+                            <div class="leading-none">
+                                <span class="text-[8px] font-black text-emerald-300 uppercase block">Pre-Use Check</span>
+                                <span class="text-[7px] text-emerald-400">Passed 21/05/26 15:52</span>
+                            </div>
+                        </div>
+                        <div class="bg-emerald-955/40 border border-emerald-800/60 rounded p-1.5 flex items-center space-x-1.5">
+                            <i class="fa-solid fa-circle-check text-emerald-400 text-xs shrink-0 animate-pulse"></i>
+                            <div class="leading-none">
+                                <span class="text-[8px] font-black text-emerald-300 uppercase block">Circuit Test</span>
+                                <span class="text-[7px] text-emerald-400">Passed 21/05/26 15:52</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-950 border-t border-slate-850 p-1 flex justify-around items-center shrink-0">
+                    <div class="text-center bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+                        <span class="text-[7px] text-slate-500 block uppercase">O₂ conc.</span>
+                        <span class="font-extrabold text-sky-400 text-[10px]">40</span>
+                    </div>
+                    <div class="text-center bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+                        <span class="text-[7px] text-slate-500 block uppercase">PEEP</span>
+                        <span class="font-extrabold text-teal-400 text-[10px]">8.0</span>
+                    </div>
+                    <div class="text-center bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+                        <span class="text-[7px] text-slate-500 block uppercase">RR</span>
+                        <span class="font-extrabold text-indigo-400 text-[10px]">15</span>
+                    </div>
+                    <div class="text-center bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+                        <span class="text-[7px] text-slate-500 block uppercase">Tidal Vol.</span>
+                        <span class="font-extrabold text-emerald-400 text-[10px]">400</span>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        const dragerStandbyScreenHTML = `
+            <div class="flex flex-col h-full text-slate-100 font-sans text-[11px] select-none bg-slate-950">
+                <div class="flex justify-between items-center bg-slate-900 px-2 py-1 border-b border-slate-800 shrink-0">
+                    <div class="text-[9px] text-slate-400">Dräger Evita V800 | PACU System</div>
+                    <span class="text-emerald-400 text-[9px] font-black uppercase"><i class="fa-solid fa-circle mr-1 text-[6px]"></i> SYSTEM OK</span>
+                </div>
+                <div class="flex-1 grid grid-cols-12 gap-2 p-2 items-stretch">
+                    <div class="col-span-8 flex flex-col justify-center space-y-2 border-r border-slate-900 pr-2">
+                        <div class="text-amber-500 font-black text-2xl tracking-wider leading-none">STANDBY</div>
+                        <div class="text-amber-400 font-extrabold text-[10px] tracking-wide uppercase">PATIENT NOT VENTILATED</div>
+                        <div class="grid grid-cols-2 gap-1.5 pt-1.5">
+                            <div class="bg-slate-900 border border-slate-800 p-1.5 rounded">
+                                <span class="text-[8px] text-slate-500 block uppercase">Mode default</span>
+                                <span class="font-extrabold text-white text-[9px]">VOLUME CONTROL (VC-AC)</span>
+                            </div>
+                            <div class="bg-slate-900 border border-slate-800 p-1.5 rounded">
+                                <span class="text-[8px] text-slate-500 block uppercase">Circuit Default</span>
+                                <span class="font-extrabold text-white text-[9px]">Adult Heated Circuit</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-span-4 flex flex-col justify-between space-y-1.5 pl-1">
+                        <div class="bg-emerald-950/40 border border-emerald-800/60 rounded p-2 flex items-center space-x-1.5">
+                            <i class="fa-solid fa-circle-check text-emerald-400 text-xs shrink-0 animate-pulse"></i>
+                            <div class="leading-none">
+                                <span class="text-[8px] font-black text-emerald-300 uppercase block">System Check</span>
+                                <span class="text-[7px] text-emerald-400">Passed Successfully</span>
+                            </div>
+                        </div>
+                        <button class="w-full bg-slate-800 border-2 border-amber-500 text-white rounded p-2.5 flex items-center justify-center space-x-1 active:scale-95 transition-all">
+                            <i class="fa-solid fa-circle-play text-amber-500 text-sm animate-pulse"></i>
+                            <div class="text-left leading-none">
+                                <span class="text-[9px] font-black uppercase block tracking-wider">Start</span>
+                                <span class="text-[7px] text-slate-400 font-bold block">Ventilation</span>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+                <div class="bg-slate-900 border-t border-slate-800 p-1.5 flex justify-around items-center shrink-0">
+                    <div class="text-center bg-slate-950 px-2.5 py-0.5 rounded border border-slate-800">
+                        <span class="text-[7px] text-slate-500 block uppercase">FiO₂</span>
+                        <span class="font-extrabold text-sky-400 text-[10px]">40 %</span>
+                    </div>
+                    <div class="text-center bg-slate-950 px-2.5 py-0.5 rounded border border-slate-800">
+                        <span class="text-[7px] text-slate-500 block uppercase">PEEP</span>
+                        <span class="font-extrabold text-teal-400 text-[10px]">8.0 mbar</span>
+                    </div>
+                    <div class="text-center bg-slate-950 px-2.5 py-0.5 rounded border border-slate-800">
+                        <span class="text-[7px] text-slate-500 block uppercase">RR</span>
+                        <span class="font-extrabold text-indigo-400 text-[10px]">15 /min</span>
+                    </div>
+                    <div class="text-center bg-slate-950 px-2.5 py-0.5 rounded border border-slate-800">
+                        <span class="text-[7px] text-slate-500 block uppercase">Tidal Vol.</span>
+                        <span class="font-extrabold text-emerald-400 text-[10px]">400 mL</span>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        function getStandbyBaseScreen(modalContent) {
+            return `
+                <div class="flex flex-col h-full text-slate-100 font-sans text-[11px] select-none relative bg-slate-950">
+                    <div class="flex justify-between items-center bg-[#515c6b] px-2 py-1 text-slate-100 shrink-0">
+                        <div class="flex items-center space-x-1.5">
+                            <span class="bg-yellow-500 text-slate-900 px-1 rounded-sm text-[8px] font-bold">🔔</span>
+                            <span class="bg-[#1cb0db]/30 text-[#1cb0db] font-bold text-[8.5px] px-1.5 py-0.5 rounded-sm">Battery operation</span>
+                        </div>
+                        <div class="text-[9.5px] font-bold flex items-center space-x-2">
+                            <span>PBW ....</span>
+                            <span>15:36 21/05/26</span>
+                            <span class="bg-yellow-500 text-slate-900 px-1 py-0.5 rounded text-[8px] font-bold">48 min 🔋</span>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 grid grid-cols-12 gap-2 p-2 bg-slate-900 items-stretch relative">
+                        <div class="col-span-8 flex flex-col justify-center space-y-2 border-r border-slate-850 pr-2">
+                            <div class="text-[#e15338] font-black text-3xl tracking-wider leading-none">STANDBY</div>
+                            <div class="text-[#e15338] font-bold text-[10px] tracking-wide uppercase">Patient Not Ventilated</div>
+                            
+                            <div class="grid grid-cols-3 gap-1 pt-1">
+                                <div class="bg-slate-955 border border-slate-800 p-1 rounded text-center">
+                                    <span class="text-[7px] text-slate-500 block uppercase">Category</span>
+                                    <span class="font-extrabold text-white text-[9px] block">ADULT</span>
+                                    <span class="text-[7px] text-slate-400 block">VT 100-4000ml</span>
+                                </div>
+                                <div class="bg-slate-955 border border-slate-850 p-1 rounded text-center">
+                                    <span class="text-[7px] text-slate-500 block uppercase">Type</span>
+                                    <span class="font-extrabold text-white text-[9px] block">INVASIVE</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-span-4 flex flex-col justify-start space-y-2 pl-1">
+                            <div class="bg-slate-955/60 border border-slate-800 rounded p-1.5 flex items-center space-x-1.5">
+                                <span class="bg-yellow-500 text-slate-950 w-3.5 h-3.5 rounded-full flex items-center justify-center font-bold text-[10px] shrink-0">−</span>
+                                <div class="leading-none">
+                                    <span class="text-[8px] font-black text-slate-300 uppercase block">Pre-Use Check</span>
+                                    <span class="text-[7px] text-yellow-500">Not performed</span>
+                                </div>
+                            </div>
+                            <div class="bg-slate-955/60 border border-slate-800 rounded p-1.5 flex items-center space-x-1.5">
+                                <span class="bg-yellow-500 text-slate-955 w-3.5 h-3.5 rounded-full flex items-center justify-center font-bold text-[10px] shrink-0">−</span>
+                                <div class="leading-none">
+                                    <span class="text-[8px] font-black text-slate-300 uppercase block">Circuit Test</span>
+                                    <span class="text-[7px] text-yellow-500">Not performed</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        ${modalContent}
+                    </div>
+
+                    <div class="bg-slate-950 border-t border-slate-850 p-1 flex justify-around items-center shrink-0">
+                        <div class="text-center bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+                            <span class="text-[7px] text-slate-500 block uppercase">O₂ conc.</span>
+                            <span class="font-extrabold text-sky-400 text-[10px]">40</span>
+                        </div>
+                        <div class="text-center bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+                            <span class="text-[7px] text-slate-505 block uppercase">PEEP</span>
+                            <span class="font-extrabold text-teal-400 text-[10px]">8.0</span>
+                        </div>
+                        <div class="text-center bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+                            <span class="text-[7px] text-slate-505 block uppercase">RR</span>
+                            <span class="font-extrabold text-indigo-400 text-[10px]">15</span>
+                        </div>
+                        <div class="text-center bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+                            <span class="text-[7px] text-slate-505 block uppercase">Tidal Vol.</span>
+                            <span class="font-extrabold text-emerald-400 text-[10px]">400</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        const optiflowGraphics = {
+            step1: `
+                <div class="flex flex-col items-center justify-center space-y-2">
+                    <span class="text-[9px] uppercase font-bold text-slate-400 tracking-wider">Humidifier Power & Oxygen Outlets Setup</span>
+                    <svg viewBox="0 0 320 180" class="w-full max-w-xs h-auto bg-slate-950 rounded-xl border border-slate-800 p-2 shadow-inner">
+                        <rect x="5" y="5" width="310" height="170" rx="10" fill="#faf6ed" stroke="#d1d5db" stroke-width="1.5"/>
+                        <line x1="160" y1="5" x2="160" y2="175" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+                        <circle cx="80" cy="70" r="30" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+                        <circle cx="80" cy="70" r="22" fill="#f8fafc" stroke="#94a3b8" stroke-width="1"/>
+                        <circle cx="80" cy="70" r="12" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5"/>
+                        <text x="80" y="30" fill="#1e293b" font-size="10" font-weight="900" text-anchor="middle">O₂</text>
+                        <rect x="35" y="112" width="90" height="14" rx="3" fill="#e2e8f0"/>
+                        <text x="80" y="122" fill="#1e293b" font-size="7" font-weight="900" font-family="monospace" text-anchor="middle">T6#4/TU/OXY/01</text>
+                        <path d="M 80 70 C 85 105, 75 130, 75 175" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round"/>
+                        <path d="M 80 70 C 85 105, 75 140, 75 175" fill="none" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="2 2"/>
+                        <text x="240" y="30" fill="#1e293b" font-size="10" font-weight="900" text-anchor="middle">POWER SOCKET</text>
+                        <rect x="200" y="50" width="80" height="60" rx="8" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="1.5"/>
+                        <rect x="210" y="65" width="20" height="30" rx="2" fill="#3b82f6" />
+                        <rect x="250" y="65" width="20" height="30" rx="2" fill="#3b82f6" />
+                        <rect x="245" y="70" width="30" height="20" rx="4" fill="#334155" />
+                        <path d="M 260 80 Q 280 110, 255 175" fill="none" stroke="#0f172a" stroke-width="6" stroke-linecap="round"/>
+                    </svg>
+                    <div class="text-[10px] text-slate-400 font-bold">Secure oxygen hose to wall mount. Connect power plug securely to socket.</div>
+                </div>
+            `,
+            step2: `
+                <div class="flex flex-col items-center justify-center space-y-2">
+                    <span class="text-[9px] uppercase font-bold text-slate-400 tracking-wider">Humidifier Base &amp; 3D Chamber Insertion</span>
+                    <svg viewBox="0 0 320 180" class="w-full max-w-xs h-auto bg-slate-950 rounded-xl border border-slate-800 p-2 shadow-inner">
+                        <rect x="10" y="10" width="300" height="160" rx="12" fill="#37474f" stroke="#263238" stroke-width="2"/>
+                        <rect x="30" y="30" width="260" height="60" rx="6" fill="#263238" />
+                        <rect x="110" y="40" width="100" height="40" rx="4" fill="#1c2331" />
+                        <rect x="80" y="110" width="160" height="45" rx="8" fill="#455a64" />
+                        <ellipse cx="160" cy="125" rx="55" ry="16" fill="#78909c" stroke="#cfd8dc" stroke-width="2"/>
+                        <ellipse cx="160" cy="123" rx="51" ry="13" fill="#b0bec5" />
+                        <g transform="translate(0, -25)" class="cursor-pointer" onclick="clickOptiflowStep()">
+                            <ellipse cx="160" cy="115" rx="36" ry="12" fill="#0284c7" stroke="#0369a1" stroke-width="1.5" />
+                            <path d="M 124 115 L 124 85 A 36 15 0 0 1 196 85 L 196 115 Z" fill="#e0f2fe" fill-opacity="0.6" stroke="#0ea5e9" stroke-width="1.5"/>
+                            <ellipse cx="160" cy="85" rx="36" ry="10" fill="#ffffff" fill-opacity="0.8" stroke="#0ea5e9" stroke-width="1" />
+                            <rect x="154" y="90" width="12" height="22" fill="#facc15" opacity="0.85" rx="2" />
+                            <ellipse cx="160" cy="90" rx="6" ry="2" fill="#fbbf24" />
+                            <g class="animate-bounce-horizontal">
+                                <path d="M 90 95 L 75 102 L 75 98 L 45 98 L 45 92 L 75 92 L 75 88 Z" fill="#10b981"/>
+                                <text x="60" y="112" fill="#10b981" font-size="8" font-weight="black">SLIDE IN</text>
+                            </g>
+                        </g>
+                    </svg>
+                    <div class="text-[10px] text-slate-400 font-bold">Push the water chamber securely into the base cradle.</div>
+                </div>
+            `,
+            step3: `
+                <div class="flex flex-col items-center justify-center space-y-2">
+                    <span class="text-[9px] uppercase font-bold text-slate-400 tracking-wider">Unclip &amp; Extract Yellow Guards</span>
+                    <svg viewBox="0 0 320 180" class="w-full max-w-xs h-auto bg-slate-950 rounded-xl border border-slate-800 p-2 shadow-inner">
+                        <ellipse cx="160" cy="130" rx="55" ry="18" fill="#0284c7" stroke="#0369a1" stroke-width="2"/>
+                        <path d="M 105 130 L 105 80 A 55 20 0 0 1 215 80 L 215 130 Z" fill="#e0f2fe" fill-opacity="0.5" stroke="#0ea5e9" stroke-width="2"/>
+                        <ellipse cx="160" cy="80" rx="55" ry="16.5" fill="#ffffff" fill-opacity="0.8" stroke="#0ea5e9" stroke-width="1" />
+                        <g class="animate-pulse">
+                            <rect x="120" y="35" width="20" height="42" fill="#facc15" stroke="#d97706" rx="3" stroke-width="1.5"/>
+                            <circle cx="130" cy="27" r="6" fill="none" stroke="#d97706" stroke-width="2"/>
+                            <rect x="180" y="35" width="20" height="42" fill="#facc15" stroke="#d97706" rx="3" stroke-width="1.5"/>
+                            <circle cx="190" cy="27" r="6" fill="none" stroke="#d97706" stroke-width="2"/>
+                            <path d="M 130 18 L 130 5" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>
+                            <path d="M 127 10 L 130 5 L 133 10" fill="none" stroke="#10b981" stroke-width="2" stroke-linejoin="round"/>
+                            <path d="M 190 18 L 190 5" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>
+                            <path d="M 187 10 L 190 5 L 193 10" fill="none" stroke="#10b981" stroke-width="2" stroke-linejoin="round"/>
+                        </g>
+                        <path d="M 148 5 Q 130 5 129 22" fill="none" stroke="#fecdd3" stroke-width="5" stroke-linecap="round"/>
+                        <text x="160" y="165" fill="#f8fafc" font-size="9" font-weight="black" text-anchor="middle">REMOVE &amp; DISCARD BOTH PLASTIC PARTS</text>
+                    </svg>
+                    <div class="text-[10px] text-slate-400 font-bold">Unclip the yellow shipping protectors to clear port entry.</div>
+                </div>
+            `,
+            step4: `
+                <div class="flex flex-col items-center justify-center space-y-2">
+                    <span class="text-[9px] uppercase font-bold text-slate-400 tracking-wider">Hang &amp; Prime Sterile Water Bag</span>
+                    <svg viewBox="0 0 320 180" class="w-full max-w-xs h-auto bg-slate-950 rounded-xl border border-slate-800 p-2 shadow-inner">
+                        <line x1="80" y1="5" x2="80" y2="175" stroke="#94a3b8" stroke-width="3"/>
+                        <path d="M 80 20 Q 95 10 95 30" fill="none" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
+                        <rect x="110" y="15" width="70" height="110" rx="6" fill="#f8fafc" stroke="#38bdf8" stroke-width="2.5"/>
+                        <path d="M 145 15 C 145 5, 95 5, 95 30" fill="none" stroke="#38bdf8" stroke-width="2"/>
+                        <text x="145" y="55" fill="#0369a1" font-size="10" font-weight="950" text-anchor="middle">WATER</text>
+                        <text x="145" y="68" fill="#0369a1" font-size="8" font-weight="bold" text-anchor="middle">H₂O</text>
+                        <text x="145" y="85" fill="#ef4444" font-size="12" font-weight="black" text-anchor="middle">1000 mL</text>
+                        <path d="M 145 125 C 145 150, 220 140, 220 170" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/>
+                    </svg>
+                    <div class="text-[10px] text-slate-400 font-bold">Hang water bag and spike the auto-feed line.</div>
+                </div>
+            `,
+            step5: `
+                <div class="flex flex-col items-center justify-center space-y-2">
+                    <span class="text-[9px] uppercase font-bold text-slate-400 tracking-wider">Two-Way Connection Assembly Connection</span>
+                    <svg viewBox="0 0 320 180" class="w-full max-w-xs h-auto bg-slate-950 p-2 shadow-inner border border-slate-800">
+                        <rect x="15" y="20" width="80" height="120" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+                        <rect x="25" y="30" width="60" height="24" rx="2" fill="#0f172a" />
+                        <circle cx="55" cy="42" r="6" fill="#10b981" />
+                        <text x="55" y="90" fill="#ffffff" font-size="8" font-weight="900" text-anchor="middle">BLENDER</text>
+                        <circle cx="55" cy="115" r="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+                        <line x1="55" y1="115" x2="55" y2="108" stroke="#ef4444" stroke-width="2"/>
+                        
+                        <rect x="210" y="40" width="95" height="100" rx="8" fill="#334155" stroke="#475569" stroke-width="1.5" />
+                        <ellipse cx="257.5" cy="50" rx="30" ry="12" fill="#e0f2fe" fill-opacity="0.7" stroke="#38bdf8" stroke-width="1.5" />
+                        <rect x="235" y="50" width="45" height="40" fill="#e0f2fe" fill-opacity="0.3" stroke="#38bdf8" stroke-width="1" />
+                        <circle cx="235" cy="45" r="4.5" fill="#64748b" stroke="#475569" />
+                        <circle cx="280" cy="45" r="4.5" fill="#64748b" stroke="#475569" />
+                        
+                        <path d="M 55 115 Q 110 175, 235 45" fill="none" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round"/>
+                        <path d="M 55 115 Q 110 175, 235 45" fill="none" stroke="#94a3b8" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 3"/>
+                        <text x="135" y="145" fill="#38bdf8" font-size="7" font-weight="black" text-anchor="middle" transform="rotate(-15 135 145)">GAS FEED LINE</text>
+
+                        <path d="M 280 45 C 310 15, 300 -10, 160 5" fill="none" stroke="#0ea5e9" stroke-width="8" stroke-linecap="round"/>
+                        <path d="M 280 45 C 310 15, 300 -10, 160 5" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-dasharray="2 3"/>
+                        <text x="245" y="20" fill="#2dd4bf" font-size="7" font-weight="black" text-anchor="middle">TO PATIENT</text>
+                    </svg>
+                    <div class="text-[10px] text-slate-400 font-bold">Snap supply line from O2 blender to chamber and heated line out.</div>
+                </div>
+            `,
+            step6: `
+                <div class="flex flex-col items-center justify-center space-y-2">
+                    <span class="text-[9px] uppercase font-bold text-slate-400 tracking-wider">Start Humidifier &amp; Warm Up</span>
+                    <svg viewBox="0 0 320 180" class="w-full max-w-xs h-auto bg-slate-950 rounded-xl border border-slate-800 p-2 shadow-inner">
+                        <rect x="40" y="20" width="240" height="140" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+                        <rect x="90" y="40" width="140" height="70" rx="6" fill="#020617" stroke="#0ea5e9" stroke-width="1.5"/>
+                        <text x="160" y="80" fill="#38bdf8" font-size="28" font-weight="900" text-anchor="middle">37.0</text>
+                        <text x="210" y="65" fill="#38bdf8" font-size="10" font-weight="bold">°C</text>
+                        
+                        <circle cx="70" cy="130" r="10" fill="#475569" stroke="#64748b" stroke-width="1.5"/>
+                        <path d="M 70 125 L 70 135 M 65 130 L 75 130" fill="none" stroke="#ffffff" stroke-width="1.5"/>
+                        <circle cx="85" cy="130" r="3" fill="#10b981"/>
+
+                        <g class="animate-pulse">
+                            <path d="M 68 140 C 60 145, 55 155, 50 170" fill="none" stroke="#fecdd3" stroke-width="5" stroke-linecap="round"/>
+                            <circle cx="70" cy="130" r="14" fill="none" stroke="#38bdf8" stroke-width="1" stroke-dasharray="2 2"/>
+                        </g>
+                    </svg>
+                    <div class="text-[10px] text-slate-400 font-bold">Press power button and verify temperature reads constant 37°C.</div>
+                </div>
+            `
+        };
+
+        // ==========================================
+        // 4. Equipment Setup Arrays
+        // ==========================================
+        const servouSteps = [
+            {
+                title: "Connect O2 hose and Air hose to wall mount. Ensure power plug inserted securely.",
+                desc: "Secure white oxygen line to wall outlet. Connect clinical three-pin power plug securely to GPO socket.",
+                screen: function() {
+                    return `
+                        <div class='text-amber-400 font-bold flex items-center'><i class='fa-solid fa-circle-exclamation mr-1.5 animate-pulse-slow'></i>PIPELINES connection required</div>
+                        <p class='text-[10px] text-slate-400 mt-1 leading-relaxed'>Ensure physical coupling as illustrated on your PACU floor:</p>
+                        ` + wallOutletsSVG + `
+                        <div class='mt-2 text-center'>
+                            <button onclick='clickServoUStep()' class='bg-amber-500 text-slate-950 px-4 py-1.5 text-xs font-black rounded-lg shadow-md active:scale-95 transition-all cursor-pointer'>PIPELINES ENGAGED &amp; SWITCHED ON</button>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "Power Up System (Rear Toggle Switch)",
+                desc: "Renders the rear power panel. Click the toggle switch pointing to OFF to flip it ON and start the system.",
+                screen: function() {
+                    const switchRotation = isServoUPoweredOn ? "rotate-12" : "-rotate-12";
+                    return `
+                        <div class="flex flex-col items-center justify-center h-full">
+                            <span class="text-[9px] uppercase font-bold text-slate-400 tracking-wider mb-1">Servo-U Rear Power panel</span>
+                            <svg viewBox="0 0 320 180" class="w-full max-w-xs h-auto bg-slate-100 rounded-xl border-2 border-slate-300 p-2 shadow-inner">
+                                <rect x="5" y="5" width="310" height="170" rx="10" fill="#eaece8" stroke="#94a3b8" stroke-width="2"/>
+                                <rect x="15" y="15" width="130" height="150" rx="4" fill="#cbd5e1" stroke="#475569" />
+                                
+                                <rect x="30" y="30" width="80" height="40" rx="4" fill="#334155" />
+                                <rect x="35" y="35" width="70" height="30" rx="2" fill="#fbbf24" />
+                                <text x="48" y="54" fill="#000000" font-size="10" font-weight="950">OFF</text>
+                                <text x="82" y="54" fill="#000000" font-size="10" font-weight="950">ON</text>
+                                
+                                <g onclick="toggleServoUPower()" class="cursor-pointer group">
+                                    <circle cx="65" cy="50" r="10" fill="#475569" stroke="#334155" stroke-width="1.5" />
+                                    <rect x="58" y="20" width="14" height="32" rx="4" fill="#94a3b8" stroke="#475569" stroke-width="1" class="transform origin-bottom transition-transform duration-300 ${switchRotation}" />
+                                    <circle cx="65" cy="20" r="6" fill="#cbd5e1" />
+                                </g>
+                                
+                                ${!isServoUPoweredOn ? `
+                                <g class="animate-bounce-horizontal cursor-pointer" onclick="toggleServoUPower()">
+                                    <path d="M 125 50 L 140 45 L 140 48 L 160 48 L 160 52 L 140 52 L 140 55 Z" fill="#e11d48"/>
+                                    <text x="145" y="65" fill="#e11d48" font-size="8" font-weight="bold">CLICK</text>
+                                </g>
+                                ` : ''}
+
+                                <rect x="30" y="80" width="40" height="15" rx="2" fill="#475569" />
+                                <text x="34" y="90" fill="#94a3b8" font-size="5" font-family="monospace">RS232/V32</text>
+                                <rect x="30" y="100" width="40" height="15" rx="2" fill="#475569" />
+                                <text x="34" y="110" fill="#94a3b8" font-size="5" font-family="monospace">RS232</text>
+                                
+                                <rect x="30" y="125" width="12" height="18" fill="#e11d48" rx="1" />
+                                <text x="31" y="137" fill="#ffffff" font-size="5" font-weight="bold">10A</text>
+                                
+                                <path d="M 200 40 L 260 40" stroke="#0f172a" stroke-width="10" stroke-dasharray="3 3"/>
+                                <rect x="180" y="32" width="22" height="16" fill="#ffffff" stroke="#000000" />
+                                <text x="191" y="42" fill="#000000" font-size="6" font-weight="bold" text-anchor="middle">OXY</text>
+                                
+                                <path d="M 200 80 L 260 80" stroke="#0f172a" stroke-width="10" />
+                                <rect x="180" y="72" width="22" height="16" fill="#000000" stroke="#000000" />
+                                <text x="191" y="82" fill="#ffffff" font-size="6" font-weight="bold" text-anchor="middle">AIR</text>
+                            </svg>
+                            <div class="text-[10px] text-slate-500 font-bold mt-1 text-center">Flick the switch to ON to initiate system startup.</div>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "Set New Case Setup (New Patient Dialog)",
+                desc: "Choose 'Yes' to register a new case.",
+                screen: function() {
+                    const modalContent = `
+                        <div class="absolute inset-0 bg-black/60 flex items-center justify-center p-3">
+                            <div class="bg-[#1f293d] border-2 border-slate-700 w-72 rounded-lg p-3 shadow-2xl relative">
+                                <div class="text-slate-100 font-black text-xs border-b border-slate-800 pb-1.5 uppercase">New Patient</div>
+                                <p class="text-[10px] text-slate-300 mt-2 leading-relaxed">Do you want to change to a new patient and clear data from the previous patient?</p>
+                                <div class="mt-4 flex justify-end space-x-2">
+                                    <button class="bg-[#2d3a4f] text-slate-400 px-3 py-1 rounded text-[10px] font-bold">No</button>
+                                    <button onclick="clickServoUStep()" class="bg-[#1cb0db] text-white px-4 py-1 rounded text-[10px] font-black shadow-md hover:bg-[#1594bd] active:scale-95 transition-all relative">
+                                        Yes
+                                        <div class="absolute -right-12 -top-1 animate-bounce-horizontal">
+                                            <span class="text-xl">👈</span>
+                                        </div>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    return getStandbyBaseScreen(modalContent);
+                }
+            },
+            {
+                title: "Run System Pre-Use Diagnostic Prompt",
+                desc: "Renders the pre-use diagnostic checkup dialog modal on screen. Select 'Yes' to start the test suite.",
+                screen: function() {
+                    const modalContent = `
+                        <div class="absolute inset-0 bg-black/60 flex items-center justify-center p-3">
+                            <div class="bg-[#1f293d] border-2 border-slate-700 w-72 rounded-lg p-3 shadow-2xl relative">
+                                <div class="text-slate-100 font-black text-xs border-b border-slate-800 pb-1.5 uppercase">Pre-use check</div>
+                                <p class="text-[10px] text-slate-300 mt-2 leading-relaxed">Do you want to start a pre use check?</p>
+                                <div class="mt-4 flex justify-end space-x-2">
+                                    <button class="bg-[#2d3a4f] text-slate-400 px-3 py-1 rounded text-[10px] font-bold">No</button>
+                                    <button onclick="clickServoUStep()" class="bg-[#1cb0db] text-white px-4 py-1 rounded text-[10px] font-black shadow-md hover:bg-[#1594bd] active:scale-95 transition-all relative">
+                                        Yes
+                                        <div class="absolute -right-12 -top-1 animate-bounce-horizontal">
+                                            <span class="text-xl">👈</span>
+                                        </div>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    return getStandbyBaseScreen(modalContent);
+                }
+            },
+            {
+                title: "Run Interface Loop Loopback",
+                desc: "Plug the small grey corrugated test circuit tube securely between the left green 'Inspiratory Outlet' and right 'Expiratory Outlet'.",
+                screen: function() {
+                    return `
+                        <div class="flex flex-col items-center justify-center h-full p-1 text-center bg-slate-950 text-white rounded-xl">
+                            <span class="text-[9px] uppercase font-bold text-slate-400 tracking-wider">Servo-U Front Port Loopback</span>
+                            <div class="relative my-2 w-full max-w-[240px] bg-slate-900 border border-slate-850 rounded-xl p-3 flex flex-col items-center">
+                                <div class="absolute left-2 top-2 bg-[#10b981] text-slate-950 text-[7px] font-black px-1 py-0.5 rounded leading-none uppercase">Inspiratory Outlet</div>
+                                <div class="absolute right-2 top-2 bg-[#10b981] text-slate-955 text-[7px] font-black px-1 py-0.5 rounded leading-none uppercase">Expiratory Outlet</div>
+                                <div class="mt-4 flex justify-around items-center w-full">
+                                    <div class="w-8 h-8 rounded-full bg-slate-950 border border-slate-700 flex items-center justify-center">
+                                        <div class="w-4 h-4 rounded-full bg-slate-800"></div>
+                                    </div>
+                                    <div class="bg-[#1cb0db]/10 border border-[#1cb0db]/30 text-[#1cb0db] text-[8px] font-black px-2 py-0.5 rounded uppercase leading-none">SERVO-U 3</div>
+                                    <div class="w-8 h-8 rounded-full bg-slate-950 border border-slate-700 flex items-center justify-center">
+                                        <div class="w-4 h-4 rounded-full bg-slate-800"></div>
+                                    </div>
+                                </div>
+                                <svg viewBox="0 0 160 80" class="w-28 h-16 cursor-pointer mt-1 hover:brightness-125 transition-all" onclick="clickServoUStep()">
+                                    <path d="M 35 15 C 35 75, 125 75, 125 15" fill="none" stroke="#64748b" stroke-width="12" stroke-linecap="round"/>
+                                    <path d="M 35 15 C 35 75, 125 75, 125 15" fill="none" stroke="#475569" stroke-width="12" stroke-linecap="round" stroke-dasharray="2 4"/>
+                                    <text x="80" y="65" fill="#f8fafc" font-size="7" font-weight="black" text-anchor="middle">CLICK TUBE TO CONNECT</text>
+                                </svg>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "Patient Circuit Coupling",
+                desc: "Plug in the final patient breathing circuit with the green expiratory filter disc.",
+                screen: function() {
+                    return `
+                        <div class="flex flex-col items-center justify-center h-full p-1 text-center bg-slate-955 text-white rounded-xl">
+                            <span class="text-[9px] uppercase font-bold text-slate-400 tracking-wider">Patient Circuit Coupling</span>
+                            <div class="relative my-2 w-full max-w-[260px] bg-slate-900 border border-slate-850 rounded-xl p-2 flex flex-col items-center cursor-pointer" onclick="clickServoUStep()">
+                                <svg viewBox="0 0 320 200" class="w-full h-auto max-w-[220px]">
+                                    <rect x="10" y="10" width="300" height="180" rx="12" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+                                    <rect x="25" y="25" width="95" height="18" rx="3" fill="#10b981" />
+                                    <text x="72.5" y="37" fill="#ffffff" font-size="8" font-weight="900" text-anchor="middle">Inspiratory Outlet</text>
+                                    <rect x="200" y="25" width="95" height="18" rx="3" fill="#10b981" />
+                                    <text x="247.5" y="37" fill="#ffffff" font-size="8" font-weight="900" text-anchor="middle">Expiratory Outlet</text>
+                                    <rect x="120" y="85" width="80" height="16" rx="4" fill="#1cb0db" />
+                                    <text x="160" y="96" fill="#ffffff" font-size="9" font-weight="900" text-anchor="middle">SERVO-U 3</text>
+                                    <circle cx="72.5" cy="65" r="14" fill="#0f172a" stroke="#475569" stroke-width="1.5" />
+                                    <circle cx="72.5" cy="65" r="8" fill="#1e293b" />
+                                    <circle cx="247.5" cy="65" r="14" fill="#0f172a" stroke="#475569" stroke-width="1.5" />
+                                    <circle cx="247.5" cy="65" r="8" fill="#1e293b" />
+                                    <path d="M 72.5 65 C 72.5 155, 180 155, 180 115" fill="none" stroke="#e2e8f0" stroke-width="12" stroke-linecap="round" stroke-opacity="0.85"/>
+                                    <path d="M 72.5 65 C 72.5 155, 180 155, 180 115" fill="none" stroke="#94a3b8" stroke-width="12" stroke-linecap="round" stroke-dasharray="3 4" stroke-opacity="0.6"/>
+                                    <path d="M 180 115 L 188 105" stroke="#a21caf" stroke-width="12" stroke-linecap="round" />
+                                    <line x1="247.5" y1="65" x2="247.5" y2="85" stroke="#cbd5e1" stroke-width="8" stroke-linecap="round"/>
+                                    <ellipse cx="247.5" cy="95" rx="18" ry="10" fill="#10b981" stroke="#059669" stroke-width="1.5" />
+                                    <ellipse cx="247.5" cy="95" rx="14" ry="7" fill="#ffffff" />
+                                    <line x1="240" y1="92" x2="240" y2="98" stroke="#cbd5e1" stroke-width="1"/>
+                                    <line x1="247.5" y1="91" x2="247.5" y2="99" stroke="#cbd5e1" stroke-width="1"/>
+                                    <line x1="255" y1="92" x2="255" y2="98" stroke="#cbd5e1" stroke-width="1"/>
+                                    <path d="M 188 105 C 200 95, 220 95, 235 95" fill="none" stroke="#e2e8f0" stroke-width="8" stroke-linecap="round"/>
+                                    <path d="M 188 105 C 200 95, 220 95, 235 95" fill="none" stroke="#94a3b8" stroke-width="8" stroke-linecap="round" stroke-dasharray="2 3"/>
+                                </svg>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "Block Y-Piece",
+                desc: "Block the distal Y-piece using the red connector cap and tap OK.",
+                screen: function() {
+                    return `
+                        <div class="flex flex-col items-center justify-center h-full p-1 text-center bg-slate-900 text-white rounded-xl">
+                            <span class="text-[9px] uppercase font-bold text-slate-400 tracking-wider">Block Y-Piece with Filter Plug</span>
+                            <div class="relative my-2 w-full max-w-[260px] bg-slate-900 border border-slate-850 rounded-xl p-2 flex flex-col items-center cursor-pointer" onclick="clickServoUStep()">
+                                <svg viewBox="0 0 320 200" class="w-full h-auto max-w-[220px]">
+                                    <rect x="5" y="5" width="310" height="190" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+                                    <path d="M 30 30 C 50 80, 90 100, 110 110" fill="none" stroke="#e2e8f0" stroke-width="10" stroke-opacity="0.85"/>
+                                    <path d="M 30 30 C 50 80, 90 100, 110 110" fill="none" stroke="#94a3b8" stroke-width="10" stroke-dasharray="2 3" stroke-opacity="0.5"/>
+                                    <path d="M 110 110 L 115 112" stroke="#a21caf" stroke-width="10" stroke-linecap="round"/>
+                                    <path d="M 290 30 C 270 80, 230 100, 210 110" fill="none" stroke="#e2e8f0" stroke-width="10" stroke-opacity="0.85"/>
+                                    <path d="M 290 30 C 270 80, 230 100, 210 110" fill="none" stroke="#94a3b8" stroke-width="10" stroke-dasharray="2 3" stroke-opacity="0.5"/>
+                                    <path d="M 210 110 L 205 112" stroke="#a21caf" stroke-width="10" stroke-linecap="round"/>
+                                    <path d="M 115 112 L 160 135 L 205 112" fill="none" stroke="#f1f5f9" stroke-width="12" stroke-linecap="round" stroke-opacity="0.8"/>
+                                    <line x1="160" y1="135" x2="160" y2="150" stroke="#f1f5f9" stroke-width="12" stroke-linecap="round"/>
+                                    <ellipse cx="160" cy="155" rx="16" ry="8" fill="#10b981" stroke="#059669" stroke-width="1.5"/>
+                                    <ellipse cx="160" cy="155" rx="12" ry="5" fill="#ffffff"/>
+                                    <line x1="160" y1="155" x2="160" y2="165" stroke="#10b981" stroke-width="8" stroke-linecap="round"/>
+                                    <rect x="152" y="165" width="16" height="15" fill="#ef4444" rx="2" stroke="#b91c1c" stroke-width="1"/>
+                                    <rect x="148" y="163" width="24" height="4" fill="#fca5a5" rx="1"/>
+                                    <g class="animate-pulse-slow">
+                                        <circle cx="160" cy="172" r="14" fill="none" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="3 2"/>
+                                        <text x="160" y="193" fill="#ef4444" font-size="8" font-weight="900" text-anchor="middle">Y-PIECE BLOCKED</text>
+                                    </g>
+                                </svg>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "Unblock Y-Piece",
+                desc: "Remove the red cap from the Y-piece and tap OK.",
+                screen: function() {
+                    return `
+                        <div class="flex flex-col items-center justify-center h-full p-1 text-center bg-slate-955 text-white rounded-xl">
+                            <span class="text-[9px] uppercase font-bold text-slate-400 tracking-wider">Unblock Y-Piece Airway</span>
+                            <div class="relative my-2 w-full max-w-[260px] bg-slate-900 border border-slate-850 rounded-xl p-2 flex flex-col items-center cursor-pointer" onclick="clickServoUStep()">
+                                <svg viewBox="0 0 320 200" class="w-full h-auto max-w-[220px]">
+                                    <rect x="5" y="5" width="310" height="190" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+                                    <path d="M 30 30 C 50 80, 90 100, 110 110" fill="none" stroke="#e2e8f0" stroke-width="10" stroke-opacity="0.85"/>
+                                    <path d="M 30 30 C 50 80, 90 100, 110 110" fill="none" stroke="#94a3b8" stroke-width="10" stroke-dasharray="2 3" stroke-opacity="0.5"/>
+                                    <path d="M 110 110 L 115 112" stroke="#a21caf" stroke-width="10" stroke-linecap="round"/>
+                                    <path d="M 290 30 C 270 80, 230 100, 210 110" fill="none" stroke="#e2e8f0" stroke-width="10" stroke-opacity="0.85"/>
+                                    <path d="M 290 30 C 270 80, 230 100, 210 110" fill="none" stroke="#94a3b8" stroke-width="10" stroke-dasharray="2 3" stroke-opacity="0.5"/>
+                                    <path d="M 210 110 L 205 112" stroke="#a21caf" stroke-width="10" stroke-linecap="round"/>
+                                    <path d="M 115 112 L 160 135 L 205 112" fill="none" stroke="#f1f5f9" stroke-width="12" stroke-linecap="round" stroke-opacity="0.8"/>
+                                    <line x1="160" y1="135" x2="160" y2="150" stroke="#f1f5f9" stroke-width="12" stroke-linecap="round"/>
+                                    <ellipse cx="160" cy="155" rx="16" ry="8" fill="#10b981" stroke="#059669" stroke-width="1.5"/>
+                                    <ellipse cx="160" cy="155" rx="12" ry="5" fill="#ffffff"/>
+                                    <line x1="160" y1="155" x2="160" y2="165" stroke="#10b981" stroke-width="8" stroke-linecap="round"/>
+                                    <g transform="translate(45, 10) rotate(25)" class="animate-pulse">
+                                        <rect x="182" y="135" width="16" height="15" fill="#ef4444" rx="2" stroke="#b91c1c" stroke-width="1"/>
+                                        <rect x="178" y="133" width="24" height="4" fill="#fca5a5" rx="1"/>
+                                        <text x="190" y="162" fill="#ef4444" font-size="7" font-weight="900" text-anchor="middle">CAP REMOVED</text>
+                                    </g>
+                                    <g class="animate-pulse-slow">
+                                        <path d="M 160 170 L 160 190" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>
+                                        <path d="M 155 183 L 160 190 L 165 183" fill="none" stroke="#10b981" stroke-width="2" stroke-linejoin="round"/>
+                                        <text x="100" y="185" fill="#10b981" font-size="9" font-weight="900">AIRWAY OPEN</text>
+                                    </g>
+                                </svg>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "Ventilator Standby Screen",
+                desc: "Pre-use checks are successful!",
+                screen: function() {
+                    return servoUStandbyScreenHTML;
+                }
+            }
+        ];
+
+        const evitaSteps = [
+            {
+                title: "Connect O2 hose and Air hose to wall mount. Ensure power plug inserted securely.",
+                desc: "Secure white oxygen line to wall outlet. Connect clinical three-pin power plug securely to GPO socket.",
+                screen: function() {
+                    return `
+                        <div class='text-amber-400 font-extrabold flex items-center'><i class='fa-solid fa-triangle-exclamation mr-1.5'></i>UTILITIES DETECTED</div>
+                        <p class='text-[10px] text-slate-400 mt-1 leading-relaxed'>Ensure physical coupling as illustrated on your PACU floor:</p>
+                        ` + wallOutletsSVG + `
+                        <div class='mt-2 text-center'>
+                            <button onclick='clickEvitaStep()' class='bg-amber-500 text-slate-955 px-4 py-1.5 text-xs font-black rounded-lg shadow-md active:scale-95 transition-all cursor-pointer'>PIPELINES &amp; POWER ENGAGED</button>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "Select New Patient",
+                desc: "Boot up the unit. Turn the rotary knob and select 'New Patient'.",
+                screen: function() {
+                    return `
+                        <div class='text-xs font-black text-slate-300'>DRÄGER BOOT MENU</div>
+                        <p class='text-[10px] text-slate-400 mt-1'>Would you like to prepare settings for a new patient?</p>
+                        <div class='mt-3 flex space-x-2 justify-center'>
+                            <button onclick='clickEvitaStep()' class='bg-indigo-600 px-4 py-1 text-xs font-bold rounded-lg text-white shadow active:scale-95 transition-all cursor-pointer'>SELECT NEW PATIENT</button>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "Ignore Previous Validated Tests",
+                desc: "Choose 'No' for Validate test results, and confirm using the rotary knob.",
+                screen: function() {
+                    return `
+                        <div class='text-xs font-bold text-slate-300'>VALIDATE PAST TEST RESULTS?</div>
+                        <p class='text-[10px] text-slate-400 mt-1'>Check No to trigger a fresh calibration system test.</p>
+                        <div class='mt-3 flex space-x-2 justify-center'>
+                            <button onclick='clickEvitaStep()' class='bg-slate-800 border border-slate-700 text-white px-3 py-1 text-xs font-bold rounded-lg shadow active:scale-95 transition-all cursor-pointer'>[ NO ]</button>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "Trigger System Test",
+                desc: "Start System Test and confirm with the rotary knob.",
+                screen: function() {
+                    return `
+                        <div class='text-xs font-black text-indigo-400'>START SYSTEM TEST</div>
+                        <p class='text-[10px] text-slate-400 mt-1'>Press Rotary Knob to confirm automatic test trigger.</p>
+                        <div class='mt-3 text-center'>
+                            <button onclick='clickEvitaStep()' class='bg-indigo-500 text-white px-5 py-1.5 text-xs font-extrabold rounded-lg shadow-md active:scale-95 transition-all cursor-pointer'>START</button>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "Audible Alarm Check",
+                desc: "Confirm if an audible diagnostic alarm is heard.",
+                screen: function() {
+                    return `
+                        <div class='text-yellow-400 font-extrabold flex items-center'><i class='fa-solid fa-volume-high mr-1.5 animate-pulse-slow'></i>AUDIBLE ALARM CHECK</div>
+                        <p class='text-[10px] text-slate-400 mt-1'>Are you hearing the safety speaker chime clearly?</p>
+                        <div class='mt-3 flex space-x-2 justify-center'>
+                            <button onclick='clickEvitaStep()' class='bg-indigo-600 px-4 py-1 text-xs font-bold rounded-lg text-white shadow active:scale-95 transition-all cursor-pointer'>YES (Heard)</button>
+                            <button class='bg-slate-800 border border-slate-700 text-white px-3 py-1 text-xs font-bold rounded-lg shadow active:scale-95 transition-all cursor-pointer'>NO</button>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "Verify Circuit Coupling",
+                desc: "Confirm the breathing circuit is connected properly.",
+                screen: function() {
+                    return `
+                        <div class='text-xs font-bold text-slate-300'>CHECK PATIENT CIRCUIT</div>
+                        <p class='text-[10px] text-slate-400 mt-1'>Dual limb adult tubing loops verified. Confirm on-screen.</p>
+                        <div class='mt-3 text-center'>
+                            <button onclick='clickEvitaStep()' class='bg-indigo-600 px-4 py-1.5 text-xs font-bold rounded-lg text-white shadow active:scale-95 transition-all cursor-pointer'>CONFIRM ATTACHED</button>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "Humidifier Connection Check",
+                desc: "Choose 'Yes' for humidifier connection status.",
+                screen: function() {
+                    return `
+                        <div class='text-xs font-bold text-slate-300'>HUMIDIFIER INSTALLED?</div>
+                        <p class='text-[10px] text-slate-400 mt-1'>Is active moisture humidifier on?</p>
+                        <div class='mt-3 flex space-x-2 justify-center'>
+                            <button onclick='clickEvitaStep()' class='bg-[#5c7096] text-white px-4 py-1.5 text-xs font-bold rounded-lg shadow active:scale-95 transition-all cursor-pointer'>YES</button>
+                            <button class='bg-slate-800 text-slate-500 px-4 py-1.5 text-xs font-bold rounded-lg shadow cursor-pointer'>NO</button>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "Verify Flow Sensor Placement",
+                desc: "Confirm if the internal hot-wire flow sensor is fitted correctly.",
+                screen: function() {
+                    return `
+                        <div class='text-xs font-bold text-slate-300'>FLOW SENSOR CHECK</div>
+                        <p class='text-[10px] text-slate-400 mt-1'>Check Evita flow sensor seating. Ensure no gas flows across sensor during testing.</p>
+                        <div class='mt-3 text-center'>
+                            <button onclick='clickEvitaStep()' class='bg-indigo-600 px-4 py-1.5 text-xs font-bold rounded-lg text-white shadow active:scale-95 transition-all cursor-pointer'>FLOW SENSOR READY</button>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "Plug in Test Lung",
+                desc: "Connect the PACU test lung balloon to the Y-piece.",
+                screen: function() {
+                    return `
+                        <div class='text-xs font-bold text-slate-300'>CONNECT TEST LUNG</div>
+                        <p class='text-[10px] text-slate-400 mt-1'>Connect test lung to the distal Y-piece port.</p>
+                        <div class='mt-3 text-center'>
+                            <button onclick='clickEvitaStep()' class='bg-[#5c7096] text-white px-4 py-1.5 text-xs font-bold rounded-lg shadow active:scale-95 transition-all cursor-pointer'>TEST LUNG INSTALLED</button>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "O₂ Gas Sensor Calibration",
+                desc: "Calibrate internal gas sensor. Choose 'No' for using previous validated result.",
+                screen: function() {
+                    return `
+                        <div class='text-indigo-400 font-extrabold flex items-center'><i class='fa-solid fa-scale-unbalanced-rebuilt mr-1.5'></i>O₂ SENSOR CALIBRATION</div>
+                        <p class='text-[10px] text-slate-400 mt-1'>Do you want to calibrate and skip previous results?</p>
+                        <div class='mt-3 flex space-x-2 justify-center'>
+                            <button onclick='clickEvitaStep()' class='bg-slate-800 border border-slate-700 text-white px-3 py-1 text-xs font-bold rounded-lg shadow active:scale-95 transition-all cursor-pointer'>[ NO / fresh calibration ]</button>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "Calibration Test Cycles",
+                desc: "Wait for all tests completed until 'The system test was successful' displays.",
+                screen: function() {
+                    return `
+                        <div class='text-[#10b981] font-extrabold flex items-center'><i class='fa-solid fa-circle-check mr-1.5 animate-pulse'></i>The system test was successful</div>
+                        <p class='text-[10px] text-slate-400 mt-1.5'>All internal gas loops and sensor baselines calibrated and successfully checked.</p>
+                        <div class='mt-3 text-center'>
+                            <button onclick='clickEvitaStep()' class='bg-indigo-600 px-4 py-1.5 text-xs font-bold rounded-lg text-white shadow active:scale-95 transition-all cursor-pointer'>OK</button>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "Trigger Breathing Circuit Test",
+                desc: "Perform Breathing Circuit Test. Press 'Start' and confirm with the rotary knob.",
+                screen: function() {
+                    return `
+                        <div class='text-xs font-bold text-slate-300'>BREATHING CIRCUIT TEST</div>
+                        <p class='text-[10px] text-slate-400 mt-1'>Press Rotary Dial to initiate tubing test.</p>
+                        <div class='mt-3 text-center'>
+                            <button onclick='clickEvitaStep()' class='bg-indigo-600 px-4 py-1.5 text-xs font-bold rounded-lg text-white shadow active:scale-95 transition-all cursor-pointer'>START</button>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "Seal Circuit Port (Red Cap blocking)",
+                desc: "Seal the patient port with the red cap and confirm with OK.",
+                screen: function() {
+                    return `
+                        <div class="flex flex-col items-center justify-center h-full p-1 text-center bg-slate-950 text-white rounded-xl">
+                            <span class="text-[9px] uppercase font-bold text-slate-400 tracking-wider">Dräger Block Y-Piece Test</span>
+                            <div class="relative my-2 w-full max-w-[260px] bg-slate-900 border border-slate-850 rounded-xl p-2 flex flex-col items-center cursor-pointer" onclick="clickEvitaStep()">
+                                <svg viewBox="0 0 320 200" class="w-full h-auto max-w-[220px]">
+                                    <rect x="5" y="5" width="310" height="190" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+                                    <path d="M 30 30 C 50 80, 90 100, 110 110" fill="none" stroke="#e2e8f0" stroke-width="10" stroke-opacity="0.85"/>
+                                    <path d="M 30 30 C 50 80, 90 100, 110 110" fill="none" stroke="#94a3b8" stroke-width="10" stroke-dasharray="2 3" stroke-opacity="0.5"/>
+                                    <path d="M 110 110 L 115 112" stroke="#a21caf" stroke-width="10" stroke-linecap="round"/>
+                                    <path d="M 290 30 C 270 80, 230 100, 210 110" fill="none" stroke="#e2e8f0" stroke-width="10" stroke-opacity="0.85"/>
+                                    <path d="M 290 30 C 270 80, 230 100, 210 110" fill="none" stroke="#94a3b8" stroke-width="10" stroke-dasharray="2 3" stroke-opacity="0.5"/>
+                                    <path d="M 210 110 L 205 112" stroke="#a21caf" stroke-width="10" stroke-linecap="round"/>
+                                    <path d="M 115 112 L 160 135 L 205 112" fill="none" stroke="#f1f5f9" stroke-width="12" stroke-linecap="round" stroke-opacity="0.8"/>
+                                    <line x1="160" y1="135" x2="160" y2="150" stroke="#f1f5f9" stroke-width="12" stroke-linecap="round"/>
+                                    <ellipse cx="160" cy="155" rx="16" ry="8" fill="#10b981" stroke="#059669" stroke-width="1.5"/>
+                                    <ellipse cx="160" cy="155" rx="12" ry="5" fill="#ffffff"/>
+                                    <line x1="160" y1="155" x2="160" y2="165" stroke="#10b981" stroke-width="8" stroke-linecap="round"/>
+                                    <rect x="152" y="165" width="16" height="15" fill="#ef4444" rx="2" stroke="#b91c1c" stroke-width="1"/>
+                                    <rect x="148" y="163" width="24" height="4" fill="#fca5a5" rx="1"/>
+                                    <g class="animate-pulse-slow">
+                                        <circle cx="160" cy="172" r="14" fill="none" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="3 2"/>
+                                        <text x="160" y="193" fill="#ef4444" font-size="8" font-weight="900" text-anchor="middle">Y-PIECE BLOCKED</text>
+                                    </g>
+                                </svg>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "Circuit Leakage Test",
+                desc: "Start the leakage test.",
+                screen: function() {
+                    return `
+                        <div class='text-cyan-400 font-extrabold flex items-center animate-pulse'><i class='fa-solid fa-hourglass-half mr-1.5 animate-spin'></i>MEASURING LEAKAGE FLOW</div>
+                        <p class='text-[10px] text-slate-400 mt-1'>Checking circuit compliance over pressure limits.</p>
+                        <div class='mt-3 text-center'>
+                            <button onclick='clickEvitaStep()' class='bg-indigo-600 px-4 py-1.5 text-xs font-bold rounded-lg text-white shadow active:scale-95 transition-all cursor-pointer'>CONTINUE</button>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "Open Circuit Port (Cap Removed)",
+                desc: "Open the patient port and confirm with OK.",
+                screen: function() {
+                    return `
+                        <div class="flex flex-col items-center justify-center h-full p-1 text-center bg-slate-955 text-white rounded-xl">
+                            <span class="text-[9px] uppercase font-bold text-slate-400 tracking-wider">Dräger Unblock Y-Piece Airway</span>
+                            <div class="relative my-2 w-full max-w-[260px] bg-slate-900 border border-slate-800 rounded-xl p-2 flex flex-col items-center cursor-pointer" onclick="clickEvitaStep()">
+                                <svg viewBox="0 0 320 200" class="w-full h-auto max-w-[220px]">
+                                    <rect x="5" y="5" width="310" height="190" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+                                    <path d="M 30 30 C 50 80, 90 100, 110 110" fill="none" stroke="#e2e8f0" stroke-width="10" stroke-opacity="0.85"/>
+                                    <path d="M 30 30 C 50 80, 90 100, 110 110" fill="none" stroke="#94a3b8" stroke-width="10" stroke-dasharray="2 3" stroke-opacity="0.5"/>
+                                    <path d="M 110 110 L 115 112" stroke="#a21caf" stroke-width="10" stroke-linecap="round"/>
+                                    <path d="M 290 30 C 270 80, 230 100, 210 110" fill="none" stroke="#e2e8f0" stroke-width="10" stroke-opacity="0.85"/>
+                                    <path d="M 290 30 C 270 80, 230 100, 210 110" fill="none" stroke="#94a3b8" stroke-width="10" stroke-dasharray="2 3" stroke-opacity="0.5"/>
+                                    <path d="M 210 110 L 205 112" stroke="#a21caf" stroke-width="10" stroke-linecap="round"/>
+                                    <path d="M 115 112 L 160 135 L 205 112" fill="none" stroke="#f1f5f9" stroke-width="12" stroke-linecap="round" stroke-opacity="0.8"/>
+                                    <line x1="160" y1="135" x2="160" y2="150" stroke="#f1f5f9" stroke-width="12" stroke-linecap="round"/>
+                                    <ellipse cx="160" cy="155" rx="16" ry="8" fill="#10b981" stroke="#059669" stroke-width="1.5"/>
+                                    <ellipse cx="160" cy="155" rx="12" ry="5" fill="#ffffff"/>
+                                    <line x1="160" y1="155" x2="160" y2="165" stroke="#10b981" stroke-width="8" stroke-linecap="round"/>
+                                    <g transform="translate(45, 10) rotate(25)" class="animate-pulse">
+                                        <rect x="182" y="135" width="16" height="15" fill="#ef4444" rx="2" stroke="#b91c1c" stroke-width="1"/>
+                                        <rect x="178" y="133" width="24" height="4" fill="#fca5a5" rx="1"/>
+                                        <text x="190" y="162" fill="#ef4444" font-size="7" font-weight="900" text-anchor="middle">CAP REMOVED</text>
+                                    </g>
+                                    <g class="animate-pulse-slow">
+                                        <path d="M 160 170 L 160 190" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>
+                                        <path d="M 155 183 L 160 190 L 165 183" fill="none" stroke="#10b981" stroke-width="2" stroke-linejoin="round"/>
+                                        <text x="100" y="185" fill="#10b981" font-size="9" font-weight="900">AIRWAY OPEN</text>
+                                    </g>
+                                </svg>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+            {
+                title: "System Ready",
+                desc: "Pre-use checks are successful!",
+                screen: function() {
+                    return dragerStandbyScreenHTML;
+                }
+            }
+        ];
+
+        // Structured step dataset for Optiflow Setup Process
+        const optiflowSteps = [
+            {
+                title: "Humidifier Power & Oxygen Outlets Setup",
+                desc: "Secure oxygen hose to wall mount. Connect power plug securely to socket.",
+                screen: optiflowGraphics.step1
+            },
+            {
+                title: "Humidifier Base & Chamber Insertion",
+                desc: "Push the water chamber securely into the base cradle.",
+                screen: optiflowGraphics.step2
+            },
+            {
+                title: "Unclip & Extract Yellow Guards",
+                desc: "Unclip the yellow shipping protectors to clear port entry.",
+                screen: optiflowGraphics.step3
+            },
+            {
+                title: "Hang & Prime Sterile Water Bag",
+                desc: "Hang water bag and spike the auto-feed line.",
+                screen: optiflowGraphics.step4
+            },
+            {
+                title: "Two-Way Connection Assembly Connection",
+                desc: "Snap supply line from O2 blender to chamber and heated line out.",
+                screen: optiflowGraphics.step5
+            },
+            {
+                title: "Start Humidifier & Warm Up",
+                desc: "Press power button and verify temperature reads constant 37°C.",
+                screen: optiflowGraphics.step6
+            }
+        ];
+        const optiflowStepsCount = optiflowSteps.length;
+
+        // ==========================================
+        // 5. Portal Controller Logic
+        // ==========================================
+        function openPortal(portalId) {
+            const portal = document.getElementById(portalId);
+            if (!portal) return;
+            portal.classList.remove('hidden');
+            setTimeout(() => {
+                portal.classList.remove('translate-y-full');
+            }, 10);
+
+            if (portalId === 'servouPortal') initServoU();
+            else if (portalId === 'evitaPortal') initEvita();
+            else if (portalId === 'optiflowPortal') initOptiflow();
+        }
+
+        function closePortal(portalId) {
+            const portal = document.getElementById(portalId);
+            if (!portal) return;
+            portal.classList.add('translate-y-full');
+            setTimeout(() => {
+                portal.classList.add('hidden');
+            }, 300);
+        }
+
+        function goToEmergencyIntubation() {
+            closePortal('escalationPortal');
+            setTimeout(() => {
+                openPortal('intubationPortal');
+                switchIntubTab('visual');
+            }, 350);
+        }
+
+        function switchIntubTab(tabName) {
+            const visualTab = document.getElementById('intubTab-visual');
+            const checklistTab = document.getElementById('intubTab-checklist');
+            const visualBtn = document.getElementById('tabBtn-visual');
+            const checklistBtn = document.getElementById('tabBtn-checklist');
+
+            if (tabName === 'visual') {
+                visualTab.classList.remove('hidden');
+                checklistTab.classList.add('hidden');
+                visualBtn.classList.add('bg-rose-600', 'text-white');
+                visualBtn.classList.remove('text-slate-600');
+                checklistBtn.className = "flex-1 py-2.5 text-sm font-black rounded-lg text-center text-slate-600 hover:text-slate-900 transition-all cursor-pointer";
+            } else {
+                visualTab.classList.add('hidden');
+                checklistTab.classList.remove('hidden');
+                checklistBtn.className = "flex-1 py-2.5 text-sm font-black rounded-lg text-center bg-rose-600 text-white transition-all shadow-sm cursor-pointer";
+                visualBtn.className = "flex-1 py-2.5 text-sm font-black rounded-lg text-center text-slate-600 hover:text-slate-900 transition-all cursor-pointer";
+            }
+        }
+
+        function showEquipDetails(title, text) {
+            const detailPanel = document.getElementById('equip-detail-panel');
+            const detailTitle = document.getElementById('equip-detail-title');
+            const detailText = document.getElementById('equip-detail-text');
+
+            detailPanel.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                detailTitle.textContent = title;
+                detailText.textContent = text;
+                detailPanel.classList.remove('scale-95', 'opacity-0');
+                detailPanel.classList.add('scale-100', 'opacity-100');
+            }, 100);
+        }
+
+        function updateSoapProgress() {
+            const checkboxes = document.querySelectorAll('.soap-checkbox');
+            const total = checkboxes.length;
+            let checkedCount = 0;
+
+            checkboxes.forEach(cb => {
+                if (cb.checked) checkedCount++;
+            });
+
+            const percent = Math.round((checkedCount / total) * 100);
+            document.getElementById('soap-pct').textContent = percent + '%';
+            document.getElementById('soap-progress-bar').style.width = percent + '%';
+
+            const bar = document.getElementById('soap-progress-bar');
+            if (percent === 100) {
+                bar.classList.remove('bg-rose-50');
+                bar.classList.add('bg-emerald-500');
+            } else {
+                bar.classList.remove('bg-emerald-500');
+                bar.classList.add('bg-rose-500');
+            }
+        }
+
+        function resetChecklist() {
+            const checkboxes = document.querySelectorAll('.soap-checkbox');
+            checkboxes.forEach(cb => cb.checked = false);
+            updateSoapProgress();
+        }
+
+        // ==========================================
+        // 6. Servo-U Logic
+        // ==========================================
+        function initServoU() {
+            currentServoUStep = 1;
+            isServoUPoweredOn = false;
+            renderServoU();
+        }
+
+        function toggleServoUPower() {
+            isServoUPoweredOn = true;
+            renderServoU();
+            setTimeout(() => {
+                currentServoUStep = 3;
+                renderServoU();
+            }, 1000);
+        }
+
+        function renderServoU() {
+            const stepData = servouSteps[currentServoUStep - 1];
+            document.getElementById('servou-screen-body').innerHTML = stepData.screen();
+            document.getElementById('servou-progress-text').textContent = 'Step ' + currentServoUStep + '/9';
+
+            const headerStatus = document.getElementById('servou-header-status');
+            if (currentServoUStep === 9) {
+                headerStatus.textContent = "READY FOR CLINICAL USE";
+                headerStatus.className = "bg-emerald-500/20 text-emerald-300 text-[10px] px-2 py-0.5 rounded font-bold animate-pulse";
+            } else {
+                headerStatus.textContent = "STANDBY SETUP";
+                headerStatus.className = "bg-cyan-500/20 text-cyan-300 text-[10px] px-2 py-0.5 rounded font-bold";
+            }
+
+            let listHTML = "";
+            servouSteps.forEach((s, idx) => {
+                const active = idx === (currentServoUStep - 1);
+                const passed = idx < (currentServoUStep - 1);
+                listHTML += '<div class="flex items-start space-x-2.5 p-2.5 rounded-xl transition-all ' + (active ? 'bg-blue-50 border-2 border-blue-400' : 'bg-slate-50 border border-slate-200') + '">';
+                listHTML += '  <div class="w-6 h-6 rounded-full flex items-center justify-center font-extrabold text-xs shrink-0 ' + (passed ? 'bg-emerald-500 text-white' : active ? 'bg-blue-600 text-white animate-pulse' : 'bg-slate-200 text-slate-500') + '">';
+                listHTML += passed ? '<i class="fa-solid fa-check"></i>' : (idx + 1);
+                listHTML += '  </div>';
+                listHTML += '  <div>';
+                listHTML += '    <span class="text-xs font-black ' + (active ? 'text-blue-900' : 'text-slate-800') + '">' + s.title + '</span>';
+                listHTML += '    <p class="text-[11px] text-slate-500 leading-tight mt-0.5">' + s.desc + '</p>';
+                listHTML += '  </div>';
+                listHTML += '</div>';
+            });
+            document.getElementById('servou-step-list').innerHTML = listHTML;
+        }
+
+        function clickServoUStep() {
+            if (currentServoUStep < 9) {
+                currentServoUStep++;
+                renderServoU();
+            }
+        }
+
+        function pressServoUPower() {
+            if (currentServoUStep === 1 || currentServoUStep === 2) {
+                toggleServoUPower();
+            }
+        }
+
+        // ==========================================
+        // 7. Evita V800 Logic
+        // ==========================================
+        function initEvita() {
+            currentEvitaStep = 1;
+            evitaMode = "system-test";
+            document.getElementById('evita-test-simulator').classList.remove('hidden');
+            document.getElementById('evita-etco2-simulator').classList.add('hidden');
+            
+            document.getElementById('evitaTabBtn-test').className = "flex-1 py-2 text-xs font-black rounded-lg text-center bg-indigo-600 text-white transition-all shadow-sm cursor-pointer";
+            document.getElementById('evitaTabBtn-etco2').className = "flex-1 py-2 text-xs font-black rounded-lg text-center text-slate-600 hover:text-slate-900 transition-all cursor-pointer";
+
+            renderEvita();
+        }
+
+        function switchEvitaMode(mode) {
+            evitaMode = mode;
+            const btnTest = document.getElementById('evitaTabBtn-test');
+            const btnEtco2 = document.getElementById('evitaTabBtn-etco2');
+            const simTest = document.getElementById('evita-test-simulator');
+            const simEtco2 = document.getElementById('evita-etco2-simulator');
+
+            if (mode === 'system-test') {
+                simTest.classList.remove('hidden');
+                simEtco2.classList.add('hidden');
+                btnTest.className = "flex-1 py-2 text-xs font-black rounded-lg text-center bg-indigo-600 text-white transition-all shadow-sm cursor-pointer";
+                btnEtco2.className = "flex-1 py-2 text-xs font-black rounded-lg text-center text-slate-600 hover:text-slate-955 transition-all cursor-pointer";
+            } else {
+                simTest.classList.add('hidden');
+                simEtco2.classList.remove('hidden');
+                btnEtco2.className = "flex-1 py-2 text-xs font-black rounded-lg text-center bg-indigo-600 text-white transition-all shadow-sm cursor-pointer";
+                btnTest.className = "flex-1 py-2 text-xs font-black rounded-lg text-center text-slate-600 hover:text-slate-955 transition-all cursor-pointer";
+            }
+        }
+
+        function renderEvita() {
+            const stepData = evitaSteps[currentEvitaStep - 1];
+            document.getElementById('evita-screen-body').innerHTML = stepData.screen();
+            document.getElementById('drager-header-status').textContent = currentEvitaStep === 16 ? "READY FOR USE" : "SYSTEM TEST";
+            document.getElementById('evita-progress-text').textContent = 'Step ' + currentEvitaStep + '/16';
+
+            let listHTML = "";
+            evitaSteps.forEach((s, idx) => {
+                const active = idx === (currentEvitaStep - 1);
+                const passed = idx < (currentEvitaStep - 1);
+                listHTML += '<div class="flex items-start space-x-2.5 p-2 rounded-xl transition-all ' + (active ? 'bg-indigo-50 border-2 border-indigo-400' : 'bg-slate-50 border border-slate-200') + '">';
+                listHTML += '  <div class="w-6 h-6 rounded-full flex items-center justify-center font-extrabold text-xs shrink-0 ' + (passed ? 'bg-emerald-500 text-white' : active ? 'bg-indigo-600 text-white animate-pulse' : 'bg-slate-200 text-slate-500') + '">';
+                listHTML += passed ? '<i class="fa-solid fa-check"></i>' : (idx + 1);
+                listHTML += '  </div>';
+                listHTML += '  <div>';
+                listHTML += '    <span class="text-xs font-black ' + (active ? 'text-indigo-900' : 'text-slate-800') + '">' + s.title + '</span>';
+                listHTML += '    <p class="text-[11px] text-slate-500 leading-tight mt-0.5">' + s.desc + '</p>';
+                listHTML += '  </div>';
+                listHTML += '</div>';
+            });
+            document.getElementById('evita-step-list').innerHTML = listHTML;
+        }
+
+        function clickEvitaStep() {
+            if (currentEvitaStep < 16) {
+                currentEvitaStep++;
+                renderEvita();
+            }
+        }
+
+        function pressEvitaRotary() {
+            clickEvitaStep();
+        }
+
+        function triggerEtco2Zero() {
+            const progressBox = document.getElementById('etco2-progress-box');
+            progressBox.classList.remove('hidden');
+            setTimeout(() => {
+                progressBox.innerHTML = "<p class='text-emerald-400 font-extrabold'><i class='fa-solid fa-circle-check mr-1.5'></i>CO₂ Sensor Zero Calibration Successful!</p><p class='text-[10px] text-slate-400'>Each calibration is valid for 3 months.</p>";
+            }, 3000);
+        }
+
+        // ==========================================
+        // 8. Optiflow Logic
+        // ==========================================
+        function initOptiflow() {
+            currentOptiflowStep = 1;
+            renderOptiflow();
+        }
+
+        function renderOptiflow() {
+            const stepData = optiflowSteps[currentOptiflowStep - 1];
+            document.getElementById('optiflow-screen-body').innerHTML = stepData.screen;
+            document.getElementById('optiflow-step-counter').textContent = "Step " + currentOptiflowStep + "/" + optiflowStepsCount;
+
+            let listHTML = "";
+            optiflowSteps.forEach((s, idx) => {
+                const active = idx === (currentOptiflowStep - 1);
+                const passed = idx < (currentOptiflowStep - 1);
+                listHTML += '<div class="flex items-start space-x-2.5 p-2 rounded-xl transition-all ' + (active ? 'bg-emerald-50 border-2 border-emerald-400' : 'bg-slate-50 border border-slate-200') + '">';
+                listHTML += '  <div class="w-6 h-6 rounded-full flex items-center justify-center font-extrabold text-xs shrink-0 ' + (passed ? 'bg-emerald-500 text-white' : active ? 'bg-emerald-600 text-white animate-pulse' : 'bg-slate-200 text-slate-500') + '">';
+                listHTML += passed ? '<i class="fa-solid fa-check"></i>' : (idx + 1);
+                listHTML += '  </div>';
+                listHTML += '  <div>';
+                listHTML += '    <span class="text-xs font-black ' + (active ? 'text-emerald-950' : 'text-slate-800') + '">' + s.title + '</span>';
+                listHTML += '    <p class="text-[11px] text-slate-500 leading-tight mt-0.5">' + s.desc + '</p>';
+                listHTML += '  </div>';
+                listHTML += '</div>';
+            });
+            document.getElementById('optiflow-step-list').innerHTML = listHTML;
+        }
+
+        function clickOptiflowStep() {
+            if (currentOptiflowStep < optiflowStepsCount) {
+                currentOptiflowStep++;
+                renderOptiflow();
+            }
+        }
+
+        function nextOptiflowStep() {
+            if (currentOptiflowStep < optiflowStepsCount) {
+                currentOptiflowStep++;
+                renderOptiflow();
+            }
+        }
+
+        function prevOptiflowStep() {
+            if (currentOptiflowStep > 1) {
+                currentOptiflowStep--;
+                renderOptiflow();
+            }
+        }
+    </script>
+</body>
+</html>
